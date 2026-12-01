@@ -27,8 +27,8 @@ class RenderPreviewTest {
         val ctx = RuntimeEnvironment.getApplication()
 
         // 1. Heatmap
-        val days = (0 until 168).map { i ->
-            val lvl = if (i == 167) 4 else (i * 7 + i / 3) % 5
+        val days = (0 until 260).map { i ->
+            val lvl = if (i == 259) 4 else (i * 7 + i / 3) % 5
             ContributionDay("2026-11-${(i % 28) + 1}", lvl * 2, lvl)
         }
         val heatmap = HeatmapSnapshot("Fabio-RibeiroB", 482, 9, 14, days, now)

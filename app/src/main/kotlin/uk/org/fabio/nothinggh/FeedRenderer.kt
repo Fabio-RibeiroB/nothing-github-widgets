@@ -154,17 +154,16 @@ class FeedRenderer(context: Context) {
         val subPaint = style.textPaint(style.mono, style.px(8.5f), 0.56f)
         val badgePaint = style.textPaint(if (item.hot) style.monoMedium else style.mono, style.px(8.5f), if (item.hot) 1f else 0.56f)
         val subBase = titleBase + style.px(13f)
-        val repoPart = "${item.repo} #${item.number} · "
-        val repoW = subPaint.measureText(repoPart)
         val availSub = x1 - textX
-        if (repoW < availSub * 0.72f) {
-            mono.drawText(repoPart, textX, subBase, subPaint)
-            (if (item.hot) red else mono).drawText(
-                style.clip(item.badge, availSub - repoW, badgePaint),
-                textX + repoW,
-                subBase,
-                badgePaint,
-            )
+        val sep = " · "
+        val sepW = subPaint.measureText(sep)
+        val badgeW = badgePaint.measureText(item.badge)
+        val repoRoom = availSub - sepW - badgeW
+        if (repoRoom > style.px(42f)) {
+            val repoText = style.clip("${item.repo} #${item.number}", repoRoom, subPaint)
+            val repoW = subPaint.measureText(repoText)
+            mono.drawText(repoText + sep, textX, subBase, subPaint)
+            (if (item.hot) red else mono).drawText(item.badge, textX + repoW + sepW, subBase, badgePaint)
         } else {
             mono.drawText(style.clip("${item.repo} #${item.number}", availSub, subPaint), textX, subBase, subPaint)
         }

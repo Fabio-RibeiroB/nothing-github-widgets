@@ -3,6 +3,8 @@ package uk.org.fabio.nothinggh
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -132,7 +134,14 @@ class VoyagerRenderer(context: Context) {
             red.drawText("!", rightX - bw, footY, bang)
             rightX -= bw + style.px(4f)
         }
-        val tapHint = if (compact) status.statusLabel.take(8) else "TAP LOG"
+        val tapHint = if (compact) {
+            when {
+                status.headingDeg < 25 -> "ON COURSE"
+                status.headingDeg < 65 -> "DRIFT"
+                status.headingDeg < 140 -> "SLOP!"
+                else -> "OFF!"
+            }
+        } else "TAP LOG"
         mono.drawText(tapHint, rightX - footPaint.measureText(tapHint), footY, footPaint)
 
         return layers
@@ -218,18 +227,18 @@ class VoyagerRenderer(context: Context) {
             val windBright = style.fillPaint(if (status.isAlert) 0.85f else 0.52f)
             val windSoft = style.fillPaint(if (status.isAlert) 0.35f else 0.22f)
             val streams = listOf(
-                Triple(-34f, -1f, 0f),
-                Triple(34f, 1f, 16f),
-                Triple(-24f, -1f, 34f),
-                Triple(24f, 1f, 50f),
+                Triple(-31f, -1f, 4f),
+                Triple(31f, 1f, 18f),
+                Triple(-21f, -1f, 32f),
+                Triple(21f, 1f, 44f),
             )
-            val shift = frame * 12f
-            val tailPts = listOf(0f to 6f, 0f to 9f, 1f to 12f, 1f to 15f, 0f to 18f)
+            val shift = frame * 10f
+            val tailPts = listOf(0f to 5f, 0f to 8f, 1f to 11f, 1f to 14f, 0f to 16f)
             val headPts = listOf(0f to 0f, 0f to -2f, 1f to -4f, 2f to -5f, 4f to -5f, 5f to -4f, 5f to -2f, 4f to -1f, 3f to -2f)
             for ((sx, flip, off) in streams) {
-                val travel = (shift + off) % 68f
-                val sy = if (dirY > 0f) 32f - travel else -32f + travel
-                if (sy > -32f && sy < 34f) {
+                val travel = (shift + off) % 52f
+                val sy = if (dirY > 0f) 18f - travel else -24f + travel
+                if (sy > -26f && sy < 19f) {
                     for ((tx, ty) in tailPts) {
                         pxRect(windCanvas, sx + tx * flip, sy + ty * dirY, 1.1f, 1.8f, windSoft)
                     }
@@ -263,27 +272,38 @@ class VoyagerRenderer(context: Context) {
         }.sortedBy { it.depth }
 
         val vSize = if (compact) 2.2f else 2.5f
+        fun voxelPaint(alpha: Float): Paint = style.fillPaint(alpha).apply {
+            isAntiAlias = false
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC)
+        }
+        val clearPaint = Paint().apply {
+            isAntiAlias = false
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+        }
         val paints = mapOf(
-            Mat.HULL_DARK to style.fillPaint(0.32f),
-            Mat.HULL to style.fillPaint(0.54f),
-            Mat.RAIL to style.fillPaint(0.80f),
-            Mat.DECK to style.fillPaint(0.42f),
-            Mat.MAST to style.fillPaint(0.72f),
-            Mat.SAIL to style.fillPaint(1.0f),
-            Mat.SAIL_SHADE to style.fillPaint(0.76f),
-            Mat.SAIL_DOT to style.fillPaint(if (status.isAlert) 1.0f else 0.14f),
-            Mat.FLAG to style.fillPaint(1.0f),
-            Mat.WINDOW to style.fillPaint(0.96f),
-            Mat.FIGUREHEAD to style.fillPaint(1.0f),
+            Mat.HULL_DARK to voxelPaint(0.28f),
+            Mat.HULL to voxelPaint(0.48f),
+            Mat.RAIL to voxelPaint(0.76f),
+            Mat.DECK to voxelPaint(0.36f),
+            Mat.MAST to voxelPaint(0.68f),
+            Mat.SAIL to voxelPaint(1.0f),
+            Mat.SAIL_SHADE to voxelPaint(0.72f),
+            Mat.SAIL_DOT to voxelPaint(if (status.isAlert) 1.0f else 0.12f),
+            Mat.FLAG to voxelPaint(1.0f),
+            Mat.WINDOW to voxelPaint(0.96f),
+            Mat.FIGUREHEAD to voxelPaint(1.0f),
         )
 
         for (p in projected) {
-            val targetCanvas = when (p.mat) {
-                Mat.FLAG -> red
-                Mat.SAIL_DOT -> if (status.isAlert) red else mono
-                else -> mono
+            val isRed = p.mat == Mat.FLAG || (p.mat == Mat.SAIL_DOT && status.isAlert)
+            val gx = floor(p.sx)
+            val gy = floor(p.sy)
+            if (isRed) {
+                pxRect(mono, gx, gy, vSize, vSize, clearPaint)
+                pxRect(red, gx, gy, vSize, vSize, paints.getValue(p.mat))
+            } else {
+                pxRect(mono, gx, gy, vSize, vSize, paints.getValue(p.mat))
             }
-            pxRect(targetCanvas, floor(p.sx), floor(p.sy), vSize, vSize, paints.getValue(p.mat))
         }
     }
 

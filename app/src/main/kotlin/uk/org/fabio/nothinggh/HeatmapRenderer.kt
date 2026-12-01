@@ -47,7 +47,8 @@ class HeatmapRenderer(context: Context, private val redPeaks: Boolean = true) {
         mono.drawText(totalStr, x0, numBaseline, numPaint)
 
         val todayStr = "+${snapshot.todayCount}"
-        val todayX = x0 + numPaint.measureText(totalStr) + style.px(12f)
+        val leftColW = if (compact) numPaint.measureText(totalStr) else max(numPaint.measureText(totalStr), subPaint.measureText("CONTRIBUTIONS"))
+        val todayX = x0 + leftColW + style.px(14f)
         (if (snapshot.todayCount > 0) red else mono).drawText(todayStr, todayX, numBaseline, numPaint)
 
         if (!compact) {

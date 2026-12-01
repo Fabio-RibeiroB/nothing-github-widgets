@@ -63,8 +63,16 @@ class NothingStyle(context: Context) {
             color = Color.argb((alpha.coerceIn(0f, 1f) * 255f).roundToInt(), 0, 0, 0)
         }
 
-    fun clip(text: String, maxWidthPx: Float, paint: TextPaint): String =
-        TextUtils.ellipsize(text, paint, max(0f, maxWidthPx), TextUtils.TruncateAt.END).toString()
+    fun clip(text: String, maxWidthPx: Float, paint: TextPaint): String {
+        if (maxWidthPx <= 0f || text.isEmpty()) return ""
+        if (paint.measureText(text) <= maxWidthPx) return text
+        val ellipsis = "…"
+        val ellW = paint.measureText(ellipsis)
+        val avail = max(0f, maxWidthPx - ellW)
+        if (avail <= 0f) return ""
+        val count = paint.breakText(text, true, avail, null)
+        return if (count <= 0) "" else text.substring(0, count).trimEnd() + ellipsis
+    }
 
     fun drawDotRow(canvas: Canvas, x0: Float, x1: Float, y: Float, dotPx: Float, pitchPx: Float, paint: Paint) {
         val r = dotPx / 2f
