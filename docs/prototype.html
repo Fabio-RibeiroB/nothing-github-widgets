@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nothing OS GitHub &amp; Voyager Widgets — Prototype</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+    color: var(--foreground, #ececec);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Prototype layout — transparent outer wrapper per T3 html_render rules */
+  .proto-root {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+  }
+
+  /* Controls bar */
+  .controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    background: var(--card, rgba(255,255,255,0.04));
+    border: 1px solid var(--border, rgba(255,255,255,0.1));
+    border-radius: var(--radius, 12px);
+  }
+  .ctrl-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .ctrl-label {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted-foreground, #8e8e96);
+    margin-right: 4px;
+  }
+  .pill-btn {
+    appearance: none;
+    border: 1px solid var(--border, rgba(255,255,255,0.14));
+    background: transparent;
+    color: var(--foreground, #e5e5e5);
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 11px;
+    padding: 5px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 120ms, border-color 120ms, color 120ms;
+    line-height: 1.1;
+  }
+  .pill-btn:hover {
+    background: var(--secondary, rgba(255,255,255,0.08));
+  }
+  .pill-btn.active {
+    background: #D71921;
+    border-color: #D71921;
+    color: #FFFFFF;
+  }
+
+  /* Slider strip for live galleon heading testing */
+  .sim-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--card, rgba(255,255,255,0.04));
+    border: 1px solid var(--border, rgba(255,255,255,0.1));
+    border-radius: var(--radius, 12px);
+  }
+  .slider-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1 1 200px;
+  }
+  .slider-wrap input[type="range"] {
+    flex: 1;
+    accent-color: #D71921;
+    cursor: pointer;
+  }
+  .mono-readout {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 11px;
+    color: var(--foreground, #ececec);
+    min-width: 58px;
+    text-align: right;
+  }
+
+  /* Simulated Nothing OS wallpaper stage */
+  .stage {
+    position: relative;
+    padding: 16px;
+    border-radius: var(--radius, 14px);
+    overflow: hidden;
+    transition: background 220ms ease;
+  }
+  .stage.theme-dark {
+    background:
+      radial-gradient(circle at 18% 22%, rgba(215, 25, 33, 0.14), transparent 48%),
+      radial-gradient(circle at 82% 78%, rgba(255, 255, 255, 0.06), transparent 45%),
+      linear-gradient(145deg, #0b0b0d 0%, #141418 55%, #0d0d10 100%);
+  }
+  .stage.theme-light {
+    background:
+      radial-gradient(circle at 20% 20%, rgba(215, 25, 33, 0.10), transparent 46%),
+      radial-gradient(circle at 80% 75%, rgba(0, 0, 0, 0.05), transparent 45%),
+      linear-gradient(145deg, #dcdce0 0%, #e7e7eb 55%, #d6d6dc 100%);
+  }
+  .stage.theme-lucent {
+    background:
+      radial-gradient(circle at 22% 18%, rgba(215, 25, 33, 0.32), transparent 44%),
+      radial-gradient(circle at 80% 25%, rgba(92, 128, 188, 0.34), transparent 50%),
+      radial-gradient(circle at 55% 88%, rgba(215, 120, 60, 0.22), transparent 52%),
+      linear-gradient(145deg, #111520 0%, #191722 50%, #0f1218 100%);
+  }
+
+  /* Subtle dot-grid wallpaper texture */
+  .stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(128,128,128,0.16) 1px, transparent 1px);
+    background-size: 14px 14px;
+    pointer-events: none;
+  }
+
+  /* Home screen widget grid: 2 columns on desktop (Voyager + Activity on top/right, Heatmap below) */
+  .widget-grid {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .span-2 {
+    grid-column: span 2;
+  }
+
+  @media (max-width: 560px) {
+    .widget-grid {
+      grid-template-columns: 1fr;
+    }
+    .span-2 {
+      grid-column: span 1;
+    }
+  }
+
+  /* Authentic Nothing OS widget card (20dp radius) */
+  .nt-widget {
+    --w-bg: #1B1B1D;
+    --w-fg: #FFFFFF;
+    --w-muted: rgba(255, 255, 255, 0.56);
+    --w-dim: rgba(255, 255, 255, 0.14);
+    --w-border: rgba(255, 255, 255, 0.06);
+    --w-red: #D71921;
+    background: var(--w-bg);
+    color: var(--w-fg);
+    border-radius: 22px;
+    border: 1px solid var(--w-border);
+    padding: 15px 16px 13px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+    transition: background 200ms, color 200ms, border-color 200ms;
+  }
+  .stage.theme-light .nt-widget {
+    --w-bg: #F2F2F2;
+    --w-fg: #111113;
+    --w-muted: rgba(17, 17, 19, 0.54);
+    --w-dim: rgba(17, 17, 19, 0.12);
+    --w-border: rgba(0, 0, 0, 0.06);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.09);
+  }
+  .stage.theme-lucent .nt-widget {
+    --w-bg: rgba(24, 26, 32, 0.62);
+    --w-fg: #FFFFFF;
+    --w-muted: rgba(255, 255, 255, 0.66);
+    --w-dim: rgba(255, 255, 255, 0.17);
+    --w-border: rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  /* Widget header row (matches t3-usage-widget: red dot + NDOT title + mono unit) */
+  .w-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .w-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .nt-red-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--w-red);
+    flex-shrink: 0;
+  }
+  .w-meta {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 9.5px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--w-muted);
+    white-space: nowrap;
+  }
+  .w-meta.alert {
+    color: var(--w-red);
+    font-weight: 700;
+  }
+
+  /* Dotted separator (Nothing signature) */
+  .dotted-sep {
+    height: 2px;
+    width: 100%;
+    background-image: radial-gradient(var(--w-dim) 1px, transparent 1px);
+    background-size: 6px 2px;
+    background-repeat: repeat-x;
+    margin: 8px 0;
+  }
+
+  /* Widget footer */
+  .w-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 8px;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--w-muted);
+  }
+
+  /* VOYAGER WIDGET */
+  .voyager-card {
+    min-height: 298px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .voyager-canvas-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    min-height: 188px;
+  }
+  .voyager-canvas {
+    width: 210px;
+    height: 196px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    display: block;
+  }
+  .voyager-card.layout-C {
+    min-height: 256px;
+  }
+  .voyager-card.layout-C .voyager-canvas {
+    width: 176px;
+    height: 164px;
+  }
+
+  /* Corner badges inside Voyager canvas */
+  .corner-stat {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    pointer-events: none;
+  }
+  .corner-stat.tl { top: 2px; left: 0; }
+  .corner-stat.tr { top: 2px; right: 0; align-items: flex-end; }
+  .corner-stat.bl { bottom: 2px; left: 0; }
+  .corner-stat.br { bottom: 2px; right: 0; align-items: flex-end; }
+  .corner-k {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 8.5px;
+    letter-spacing: 0.1em;
+    color: var(--w-muted);
+  }
+  .corner-v {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--w-fg);
+  }
+  .corner-v.alert { color: var(--w-red); }
+
+  /* Plan dot progress bar (Layout B) */
+  .plan-track {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .plan-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--w-dim);
+  }
+  .plan-dot.done { background: var(--w-fg); }
+  .plan-dot.drift { background: var(--w-red); }
+
+  /* Receipts Drawer (Tap-to-inspect inside Voyager widget) */
+  .receipts-view {
+    display: none;
+    flex-direction: column;
+    gap: 7px;
+    flex: 1;
+    padding-top: 2px;
+  }
+  .voyager-card.show-receipts .voyager-main { display: none; }
+  .voyager-card.show-receipts .receipts-view { display: flex; }
+  .voyager-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  .receipt-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 10px;
+    line-height: 1.35;
+  }
+  .receipt-tag {
+    font-size: 8.5px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    border: 1px solid var(--w-dim);
+    color: var(--w-muted);
+  }
+  .receipt-tag.on-plan {
+    border-color: var(--w-fg);
+    color: var(--w-fg);
+  }
+  .receipt-tag.drift {
+    border-color: var(--w-red);
+    color: var(--w-red);
+    font-weight: 700;
+  }
+  .receipt-title {
+    color: var(--w-fg);
+    flex: 1;
+  }
+  .receipt-sub {
+    display: block;
+    font-size: 9px;
+    color: var(--w-muted);
+  }
+
+  /* GITHUB ACTIVITY WIDGET (Issues / PRs / Discussions) */
+  .activity-card {
+    min-height: 298px;
+  }
+  .filter-strip {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+  .mini-tab {
+    appearance: none;
+    border: 1px solid var(--w-dim);
+    background: transparent;
+    color: var(--w-muted);
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    padding: 3px 7px;
+    border-radius: 999px;
+    cursor: pointer;
+    text-transform: uppercase;
+  }
+  .mini-tab.active {
+    background: var(--w-fg);
+    color: var(--w-bg);
+    border-color: var(--w-fg);
+    font-weight: 700;
+  }
+  .activity-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    flex: 1;
+  }
+  .act-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6.5px 0;
+    border-bottom: 1px dotted var(--w-dim);
+  }
+  .act-row:last-child { border-bottom: none; }
+  .act-glyph {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    border: 1px solid var(--w-dim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--w-fg);
+    flex-shrink: 0;
+  }
+  .act-glyph.hot {
+    border-color: var(--w-red);
+    color: var(--w-red);
+  }
+  .act-body {
+    min-width: 0;
+    flex: 1;
+  }
+  .act-title {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 10.5px;
+    color: var(--w-fg);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .act-sub {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 9px;
+    color: var(--w-muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 1px;
+  }
+  .act-badge {
+    color: var(--w-red);
+    font-weight: 700;
+  }
+  .act-age {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 9.5px;
+    color: var(--w-muted);
+    flex-shrink: 0;
+  }
+
+  /* GITHUB HEATMAP WIDGET */
+  .heatmap-card {
+    min-height: 168px;
+  }
+  .heatmap-top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .heatmap-big-stats {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+  }
+  .hm-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .hm-grid-wrap {
+    width: 100%;
+    overflow: hidden;
+  }
+  .hm-grid {
+    display: grid;
+    grid-template-rows: repeat(7, 1fr);
+    grid-auto-flow: column;
+    gap: 4px;
+    width: 100%;
+  }
+  .hm-dot {
+    aspect-ratio: 1 / 1;
+    width: 100%;
+    max-width: 11px;
+    border-radius: 50%;
+    background: var(--w-dim);
+    justify-self: center;
+  }
+  .hm-dot.l1 { background: color-mix(in srgb, var(--w-fg) 30%, transparent); }
+  .hm-dot.l2 { background: color-mix(in srgb, var(--w-fg) 56%, transparent); }
+  .hm-dot.l3 { background: color-mix(in srgb, var(--w-fg) 84%, transparent); }
+  .hm-dot.l4 { background: var(--w-fg); }
+  .hm-dot.today { background: var(--w-red); box-shadow: 0 0 0 2px color-mix(in srgb, var(--w-red) 28%, transparent); }
+  .hm-dot.peak { background: var(--w-red); }
+
+  /* Variant switcher footer bar (follows prototype/UI.md) */
+  .variant-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--card, rgba(255,255,255,0.04));
+    border: 1px solid var(--border, rgba(255,255,255,0.1));
+    border-radius: var(--radius, 12px);
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 11px;
+  }
+  .variant-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .nav-arrow {
+    appearance: none;
+    border: 1px solid var(--border, rgba(255,255,255,0.16));
+    background: var(--secondary, rgba(255,255,255,0.06));
+    color: var(--foreground, #ececec);
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .nav-arrow:hover { border-color: #D71921; color: #D71921; }
+  .hint-txt {
+    color: var(--muted-foreground, #8e8e96);
+    font-size: 10.5px;
+  }
+  .ndot-svg {
+    display: block;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div class="proto-root">
+
+  <!-- Top Controls: Scenario + Nothing OS Theme -->
+  <div class="controls-bar">
+    <div class="ctrl-group">
+      <span class="ctrl-label">Voyage</span>
+      <button class="pill-btn active" data-preset="on-course">On Course</button>
+      <button class="pill-btn" data-preset="slight-drift">Slight Drift</button>
+      <button class="pill-btn" data-preset="slop-drift">Slop Drift</button>
+      <button class="pill-btn" data-preset="lost">180° Lost</button>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Nothing Theme</span>
+      <button class="pill-btn active" data-theme="dark">Dark</button>
+      <button class="pill-btn" data-theme="light">Light</button>
+      <button class="pill-btn" data-theme="lucent">Lucent</button>
+    </div>
+  </div>
+
+  <!-- Live Heading & Wind simulator -->
+  <div class="sim-strip">
+    <div class="slider-wrap">
+      <span class="ctrl-label">Heading</span>
+      <input id="headingSlider" type="range" min="0" max="180" value="8">
+      <span class="mono-readout" id="headingReadout">008° N</span>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Wind</span>
+      <button class="pill-btn active" data-wind="tailwind">Tailwind</button>
+      <button class="pill-btn" data-wind="calm">Calm</button>
+      <button class="pill-btn" data-wind="headwind">Headwind</button>
+    </div>
+  </div>
+
+  <!-- Simulated Nothing OS Home Screen Stage -->
+  <div class="stage theme-dark" id="stage">
+    <div class="widget-grid">
+
+      <!-- WIDGET 1: VOYAGER (North Star & 3D Pixel Galleon) -->
+      <div class="nt-widget voyager-card layout-A" id="voyagerCard" title="Tap to toggle Captain's Log receipts">
+        <div class="w-header">
+          <div class="w-title-wrap">
+            <span class="nt-red-dot"></span>
+            <span id="voyagerTitle"></span>
+          </div>
+          <span class="w-meta" id="voyagerStatusMeta">ON COURSE</span>
+        </div>
+
+        <div class="voyager-main">
+          <div class="voyager-canvas-wrap">
+            <canvas class="voyager-canvas" id="galleonCanvas" width="128" height="118"></canvas>
+
+            <!-- Layout A & C corner telemetry -->
+            <div class="corner-stat tl" id="statTL">
+              <span class="corner-k">HDG</span>
+              <span id="ndotHeading"></span>
+            </div>
+            <div class="corner-stat tr" id="statTR">
+              <span class="corner-k">WIND</span>
+              <span class="corner-v" id="windLabel">TAIL</span>
+            </div>
+            <div class="corner-stat bl" id="statBL">
+              <span class="corner-k">PLAN</span>
+              <span class="corner-v" id="planLabel">8/12</span>
+            </div>
+            <div class="corner-stat br" id="statBR">
+              <span class="corner-k">DRIFT</span>
+              <span class="corner-v" id="driftLabel">0 PRS</span>
+            </div>
+          </div>
+
+          <!-- Layout B bottom waypoint dot bar -->
+          <div id="layoutBBar" style="display:none; margin-top:4px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <span class="w-meta">WAYPOINTS</span>
+              <span class="w-meta" id="planPctMeta">67% · 0 DRIFT</span>
+            </div>
+            <div class="plan-track" id="planTrack"></div>
+          </div>
+        </div>
+
+        <!-- Tap-to-inspect Captain's Log / Receipts -->
+        <div class="receipts-view" id="receiptsView">
+          <div class="w-meta" style="margin-bottom:2px;">CAPTAIN'S LOG · TAP TO RETURN</div>
+          <div id="receiptsList" style="display:flex; flex-direction:column; gap:7px;"></div>
+        </div>
+
+        <div class="w-footer">
+          <span id="voyagerRepo">ABLIFT · NORTH STAR</span>
+          <span id="voyagerTapHint">TAP LOG</span>
+        </div>
+      </div>
+
+      <!-- WIDGET 2: GITHUB ACTIVITY (Issues / PRs / Discussions) -->
+      <div class="nt-widget activity-card">
+        <div class="w-header">
+          <div class="w-title-wrap">
+            <span class="nt-red-dot"></span>
+            <span id="activityTitle"></span>
+          </div>
+          <span class="w-meta alert" id="activityAlert">2 REVIEW</span>
+        </div>
+
+        <div class="filter-strip" id="actTabs">
+          <button class="mini-tab active" data-filter="all">All</button>
+          <button class="mini-tab" data-filter="pr">PRs</button>
+          <button class="mini-tab" data-filter="issue">Issues</button>
+          <button class="mini-tab" data-filter="disc">Disc</button>
+        </div>
+
+        <div class="activity-list" id="activityList"></div>
+
+        <div class="w-footer">
+          <span>AS OF 21:32</span>
+          <span>4 REPOS</span>
+        </div>
+      </div>
+
+      <!-- WIDGET 3: GITHUB HEATMAP (4x2 Dot-Matrix Grid) -->
+      <div class="nt-widget heatmap-card span-2">
+        <div class="w-header" style="margin-bottom:6px;">
+          <div class="w-title-wrap">
+            <span class="nt-red-dot"></span>
+            <span id="heatmapTitle"></span>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span class="w-meta" id="heatmapStreak">14D STREAK</span>
+            <button class="mini-tab" id="hmPaletteBtn" title="Toggle peak dots in Nothing red">RED PEAKS</button>
+          </div>
+        </div>
+
+        <div class="heatmap-top">
+          <div class="heatmap-big-stats">
+            <div class="hm-stat">
+              <span id="ndotContrib"></span>
+              <span class="w-meta">CONTRIBUTIONS · 24W</span>
+            </div>
+            <div class="hm-stat">
+              <span id="ndotToday"></span>
+              <span class="w-meta">TODAY</span>
+            </div>
+          </div>
+          <span class="w-meta">OCT — DEC</span>
+        </div>
+
+        <div class="hm-grid-wrap">
+          <div class="hm-grid" id="heatmapGrid"></div>
+        </div>
+
+        <div class="w-footer">
+          <span>FABIO-RIBEIROB · PRIVATE ON</span>
+          <span>AS OF 21:32</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Floating-style Voyager Layout Variant Switcher -->
+  <div class="variant-bar">
+    <div class="variant-nav">
+      <button class="nav-arrow" id="prevVariant" aria-label="Previous layout">&larr;</button>
+      <span id="variantLabel">Variant A — Compass Ring + Galleon</span>
+      <button class="nav-arrow" id="nextVariant" aria-label="Next layout">&rarr;</button>
+    </div>
+    <span class="hint-txt">Tip: tap the Voyager widget to inspect PR receipts · drag Heading to rotate the 3D galleon</span>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+// 1. Authentic Nothing OS 5x7 Dot-Matrix SVG Renderer (NDot)
+// ============================================================
+const FONT_5X7 = {
+  '0': ['01110','10001','10011','10101','11001','10001','01110'],
+  '1': ['00100','01100','00100','00100','00100','00100','01110'],
+  '2': ['01110','10001','00001','00110','01000','10000','11111'],
+  '3': ['01110','10001','00001','00110','00001','10001','01110'],
+  '4': ['00010','00110','01010','10010','11111','00010','00010'],
+  '5': ['11111','10000','11110','00001','00001','10001','01110'],
+  '6': ['00110','01000','10000','11110','10001','10001','01110'],
+  '7': ['11111','00001','00010','00100','01000','01000','01000'],
+  '8': ['01110','10001','10001','01110','10001','10001','01110'],
+  '9': ['01110','10001','10001','01111','00001','00010','01100'],
+  'A': ['01110','10001','10001','11111','10001','10001','10001'],
+  'B': ['11110','10001','10001','11110','10001','10001','11110'],
+  'C': ['01110','10001','10000','10000','10000','10001','01110'],
+  'D': ['11100','10010','10001','10001','10001','10010','11100'],
+  'E': ['11111','10000','10000','11110','10000','10000','11111'],
+  'F': ['11111','10000','10000','11110','10000','10000','10000'],
+  'G': ['01110','10001','10000','10111','10001','10001','01110'],
+  'H': ['10001','10001','10001','11111','10001','10001','10001'],
+  'I': ['01110','00100','00100','00100','00100','00100','01110'],
+  'K': ['10001','10010','10100','11000','10100','10010','10001'],
+  'L': ['10000','10000','10000','10000','10000','10000','11111'],
+  'M': ['10001','11011','10101','10101','10001','10001','10001'],
+  'N': ['10001','11001','10101','10011','10001','10001','10001'],
+  'O': ['01110','10001','10001','10001','10001','10001','01110'],
+  'P': ['11110','10001','10001','11110','10000','10000','10000'],
+  'R': ['11110','10001','10001','11110','10100','10010','10001'],
+  'S': ['01111','10000','10000','01110','00001','00001','11110'],
+  'T': ['11111','00100','00100','00100','00100','00100','00100'],
+  'U': ['10001','10001','10001','10001','10001','10001','01110'],
+  'V': ['10001','10001','10001','10001','10001','01010','00100'],
+  'W': ['10001','10001','10001','10101','10101','11011','10001'],
+  'Y': ['10001','10001','01010','00100','00100','00100','00100'],
+  '°': ['01100','10010','01100','00000','00000','00000','00000'],
+  '+': ['00000','00100','00100','11111','00100','00100','00000'],
+  ' ': ['000','000','000','000','000','000','000']
+};
+
+function renderNdot(el, text, { dot = 2.0, gap = 2.6, color = 'currentColor' } = {}) {
+  const chars = text.toUpperCase().split('');
+  let xOff = 0;
+  const circles = [];
+  for (const ch of chars) {
+    const grid = FONT_5X7[ch] || FONT_5X7[' '];
+    const cols = grid[0].length;
+    for (let r = 0; r < 7; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (grid[r][c] === '1') {
+          const cx = (xOff + c) * gap + dot / 2;
+          const cy = r * gap + dot / 2;
+          circles.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(dot / 2).toFixed(2)}" fill="${color}"/>`);
+        }
+      }
+    }
+    xOff += cols + 1.25;
+  }
+  const w = Math.max(1, (xOff - 1.25) * gap + dot);
+  const h = 6 * gap + dot;
+  el.innerHTML = `<svg class="ndot-svg" width="${w.toFixed(1)}" height="${h.toFixed(1)}" viewBox="0 0 ${w.toFixed(1)} ${h.toFixed(1)}">${circles.join('')}</svg>`;
+}
+
+// ============================================================
+// 2. State & Presets
+// ============================================================
+const PRESETS = {
+  'on-course': {
+    heading: 8,
+    wind: 'tailwind',
+    status: 'ON COURSE',
+    alert: false,
+    done: 8,
+    total: 12,
+    driftCount: 0,
+    receipts: [
+      { pr: '#142', title: 'Add Bayesian SRM check', sub: 'Waypoint #8 · +184 -42', tag: 'ON PLAN', kind: 'on-plan' },
+      { pr: '#140', title: 'Trim CLI startup imports', sub: 'Maintenance · +24 -91', tag: 'CLEANUP', kind: 'maint' },
+      { pr: '#138', title: 'Export markdown report', sub: 'Waypoint #7 · +210 -15', tag: 'ON PLAN', kind: 'on-plan' }
+    ]
+  },
+  'slight-drift': {
+    heading: 38,
+    wind: 'calm',
+    status: 'MINOR DRIFT',
+    alert: false,
+    done: 8,
+    total: 12,
+    driftCount: 2,
+    receipts: [
+      { pr: '#146', title: 'Custom theme DSL for HTML', sub: 'Unmapped work · +412 -8', tag: 'DEVIATION', kind: 'drift' },
+      { pr: '#144', title: 'Add chart animation flags', sub: 'Not on checklist · +268 -14', tag: 'DEVIATION', kind: 'drift' },
+      { pr: '#142', title: 'Add Bayesian SRM check', sub: 'Waypoint #8 · +184 -42', tag: 'ON PLAN', kind: 'on-plan' }
+    ]
+  },
+  'slop-drift': {
+    heading: 118,
+    wind: 'headwind',
+    status: 'SLOP DRIFT!',
+    alert: true,
+    done: 8,
+    total: 12,
+    driftCount: 4,
+    receipts: [
+      { pr: '#151', title: 'Dynamic plugin loader v2', sub: 'Violates Non-Goal #2 · +1,140 -12', tag: 'NON-GOAL', kind: 'drift' },
+      { pr: '#149', title: 'Generic EventBus wrapper', sub: 'Speculative abstraction · +680 -0', tag: 'SLOP', kind: 'drift' },
+      { pr: '#148', title: 'Revert broken cache hook', sub: 'Churn / rework · +45 -310', tag: 'REWORK', kind: 'drift' }
+    ]
+  },
+  'lost': {
+    heading: 174,
+    wind: 'headwind',
+    status: 'OFF COURSE!',
+    alert: true,
+    done: 7,
+    total: 12,
+    driftCount: 6,
+    receipts: [
+      { pr: '#158', title: 'Add multi-tenant OAuth', sub: 'Violates Non-Goal #1 · +2,410 -80', tag: 'NON-GOAL', kind: 'drift' },
+      { pr: '#155', title: 'Rewrite config in YAML+TOML', sub: 'Scope creep · +910 -220', tag: 'DEVIATION', kind: 'drift' },
+      { pr: '#153', title: 'Fix test flake (attempt 3)', sub: 'High churn · +88 -64', tag: 'REWORK', kind: 'drift' }
+    ]
+  }
+};
+
+const VARIANTS = [
+  { key: 'A', label: 'Variant A — Compass Ring + Galleon' },
+  { key: 'B', label: 'Variant B — Sea Chart + Waypoint Bar' },
+  { key: 'C', label: 'Variant C — Compact 2x2 Tile' }
+];
+
+const state = {
+  preset: 'on-course',
+  heading: 8,
+  wind: 'tailwind',
+  theme: 'dark',
+  variantIdx: 0,
+  showReceipts: false,
+  actFilter: 'all',
+  redPeaks: true
+};
+
+// ============================================================
+// 3. 3D Voxel Mini-Galleon (One Piece style with billowing sails!)
+// ============================================================
+function buildGalleonVoxels(windMode, animPhase) {
+  const v = []; // { x, y, z, mat }
+
+  // 1. Plump rounded galleon hull (z: -7 stern to +8 bow, y: 0..3)
+  for (let z = -7; z <= 8; z++) {
+    let halfW;
+    if (z <= -6) halfW = 2.6;
+    else if (z <= 3) halfW = 3.8;
+    else if (z === 4) halfW = 3.3;
+    else if (z === 5) halfW = 2.6;
+    else if (z === 6) halfW = 1.8;
+    else if (z === 7) halfW = 1.0;
+    else halfW = 0.3;
+
+    for (let y = 0; y <= 3; y++) {
+      const yScale = y === 0 ? 0.62 : y === 1 ? 0.85 : 1.0;
+      const w = Math.max(0, Math.round(halfW * yScale));
+      for (let x = -w; x <= w; x++) {
+        const isEdge = Math.abs(x) === w || z === -7 || z === 8;
+        if (y === 0) {
+          v.push({ x, y, z, mat: 'hullDark' });
+        } else if (y === 3) {
+          if (isEdge) v.push({ x, y, z, mat: 'rail' });
+          else v.push({ x, y, z, mat: 'deck' });
+        } else if (isEdge) {
+          const isPorthole = y === 2 && (z === -2 || z === 1 || z === 4) && Math.abs(x) === w;
+          v.push({ x, y, z, mat: isPorthole ? 'window' : (y === 1 ? 'hullDark' : 'hull') });
+        }
+      }
+    }
+  }
+
+  // 2. Raised Stern Castle / Captain's Cabin (classic galleon stepped rear)
+  for (let z = -7; z <= -4; z++) {
+    const w = z === -7 ? 2 : 3;
+    for (let y = 4; y <= 5; y++) {
+      for (let x = -w; x <= w; x++) {
+        const isEdge = Math.abs(x) === w || z === -7 || z === -4;
+        if (y === 5) {
+          if (isEdge) v.push({ x, y, z, mat: 'rail' });
+          else v.push({ x, y, z, mat: 'deck' });
+        } else if (isEdge) {
+          const isBackWindow = z === -7 && (x === -1 || x === 1);
+          v.push({ x, y, z, mat: isBackWindow ? 'window' : 'hull' });
+        }
+      }
+    }
+  }
+  v.push({ x: 0, y: 6, z: -7, mat: 'window' });
+
+  // 3. Bowsprit + cute Going-Merry figurehead at the front!
+  v.push({ x: 0, y: 4, z: 8, mat: 'mast' });
+  v.push({ x: 0, y: 5, z: 9.5, mat: 'mast' });
+  v.push({ x: 0, y: 6, z: 11, mat: 'figurehead' });
+  v.push({ x: -0.6, y: 5.5, z: 10.6, mat: 'figurehead' });
+  v.push({ x: 0.6, y: 5.5, z: 10.6, mat: 'figurehead' });
+
+  // 4. Tall Main Mast + Crow's Nest
+  for (let y = 4; y <= 17; y++) {
+    v.push({ x: 0, y, z: 0.8, mat: 'mast' });
+  }
+  for (let x = -1; x <= 1; x++) {
+    for (let z = 0; z <= 1; z++) {
+      v.push({ x, y: 15, z: z + 0.3, mat: 'rail' });
+    }
+  }
+
+  // 5. Wide Billowing Square Mainsail (y=6..11) & Topsail (y=13..15) with crisp air gaps!
+  const puffBase = windMode === 'tailwind' ? 2.6 : windMode === 'calm' ? 1.2 : 0.4;
+  const flutter = Math.sin(animPhase * 3.1) * (windMode === 'headwind' ? 0.35 : 0.16);
+
+  // Horizontal yardarms jutting cleanly past sail edges
+  for (let x = -7; x <= 7; x++) {
+    v.push({ x, y: 11.4, z: 1.3, mat: 'mast' });
+    v.push({ x, y: 5.8, z: 1.3, mat: 'mast' });
+  }
+  for (let x = -5; x <= 5; x++) {
+    v.push({ x, y: 15.2, z: 1.3, mat: 'mast' });
+  }
+
+  // Mainsail (y = 6..11, x = -6..6)
+  for (let y = 6; y <= 11; y++) {
+    const vCurve = Math.sin(((y - 5.6) / 5.8) * Math.PI);
+    for (let x = -6; x <= 6; x++) {
+      const hCurve = Math.cos((x / 6.8) * (Math.PI / 2));
+      const belly = (puffBase + flutter) * vCurve * hCurve;
+      const zSail = 1.4 + belly;
+      // Cute minimalist Nothing-dot emblem in the center of the sail
+      const isEmblem = (y === 8 || y === 9) && (x === 0) || (y === 8 && Math.abs(x) === 1);
+      const isEdgeShade = Math.abs(x) === 6 || y === 6;
+      const mat = isEmblem ? 'sailDot' : isEdgeShade ? 'sailShade' : 'sail';
+      v.push({ x, y, z: zSail, mat });
+    }
+  }
+
+  // Upper Topsail (y = 13..14.8, x = -4..4) — clear gap above mainsail!
+  for (let y = 13; y <= 14.5; y += 0.75) {
+    const vCurve = 0.75 + 0.25 * Math.sin(((y - 12.8) / 2.2) * Math.PI);
+    for (let x = -4; x <= 4; x++) {
+      const hCurve = Math.cos((x / 4.8) * (Math.PI / 2));
+      const belly = (puffBase * 0.75 + flutter * 0.7) * vCurve * hCurve;
+      v.push({ x, y, z: 1.4 + belly, mat: Math.abs(x) === 4 ? 'sailShade' : 'sail' });
+    }
+  }
+
+  // 6. Fluttering Nothing-Red Pennant Flag at masthead!
+  const flagDir = windMode === 'headwind' ? -1 : 1;
+  const wave1 = Math.sin(animPhase * 5.2) * 0.65;
+  const wave2 = Math.sin(animPhase * 5.2 - 1.3) * 0.95;
+  v.push({ x: 0, y: 18, z: 0.8, mat: 'flag' });
+  v.push({ x: wave1 * 0.4, y: 18, z: 0.8 + flagDir * 1.2, mat: 'flag' });
+  v.push({ x: wave1 * 0.8, y: 18, z: 0.8 + flagDir * 2.4, mat: 'flag' });
+  v.push({ x: wave2, y: 17.6, z: 0.8 + flagDir * 3.6, mat: 'flag' });
+  v.push({ x: wave1 * 0.3, y: 17.2, z: 0.8 + flagDir * 1.4, mat: 'flag' });
+
+  return v;
+}
+
+function getPalette(theme, isAlert) {
+  if (theme === 'light') {
+    return {
+      hullDark: '#1A1A1E',
+      hull: '#35353C',
+      rail: '#121215',
+      deck: '#686872',
+      mast: '#222226',
+      sail: '#FFFFFF',
+      sailShade: '#CFCFD6',
+      sailDot: isAlert ? '#D71921' : '#18181C',
+      sailStroke: '#222226',
+      flag: '#D71921',
+      window: '#F2F2F2',
+      figurehead: '#FFFFFF',
+      ring: 'rgba(17,17,19,0.20)',
+      ringStrong: 'rgba(17,17,19,0.48)',
+      water: 'rgba(17,17,19,0.22)',
+      wind: isAlert ? 'rgba(215,25,33,0.75)' : 'rgba(17,17,19,0.40)',
+      windSoft: isAlert ? 'rgba(215,25,33,0.34)' : 'rgba(17,17,19,0.18)',
+      star: isAlert ? '#D71921' : '#111113',
+      red: '#D71921'
+    };
+  }
+  return {
+    hullDark: '#42424C',
+    hull: '#7A7A88',
+    rail: '#BEBECA',
+    deck: '#5C5C68',
+    mast: '#A6A6B4',
+    sail: '#F8F8FA',
+    sailShade: '#C0C0CC',
+    sailDot: isAlert ? '#D71921' : '#1B1B1D',
+    sailStroke: null,
+    flag: '#D71921',
+    window: '#FFE29E',
+    figurehead: '#FFFFFF',
+    ring: 'rgba(255,255,255,0.18)',
+    ringStrong: 'rgba(255,255,255,0.48)',
+    water: 'rgba(255,255,255,0.20)',
+    wind: isAlert ? 'rgba(215,25,33,0.85)' : 'rgba(255,255,255,0.50)',
+    windSoft: isAlert ? 'rgba(215,25,33,0.35)' : 'rgba(255,255,255,0.20)',
+    star: isAlert ? '#D71921' : '#FFFFFF',
+    red: '#D71921'
+  };
+}
+
+// Cute Wind-Waker / Nothing-OS breezy streamline + delicate side curl
+function drawWindStream(ctx, cx, cy, dirY, flipX, phase, color, softColor) {
+  // Long sleek wavy tail (dots flowing with the wind) + dainty outward spiral curl
+  const tail = [
+    [0, 0], [0, 3], [0, 6], [0, 9], [1, 12], [1, 15], [0, 18]
+  ];
+  ctx.fillStyle = softColor;
+  for (let i = 3; i < tail.length; i++) {
+    const px = Math.round(cx + tail[i][0] * flipX + Math.sin(phase + i * 0.5) * 0.45);
+    const py = Math.round(cy + tail[i][1] * dirY);
+    ctx.fillRect(px, py, 1, 2);
+  }
+  // Brighter leading stream + cute tiny tight spiral curl at tip
+  const head = [
+    [0, 0], [0, -2], [1, -4], [2, -5], [4, -5], [5, -4], [5, -2], [4, -1], [3, -2]
+  ];
+  ctx.fillStyle = color;
+  for (let i = 0; i < head.length; i++) {
+    const px = Math.round(cx + head[i][0] * flipX);
+    const py = Math.round(cy + head[i][1] * dirY);
+    ctx.fillRect(px, py, 1, 1);
+  }
+}
+
+function drawNorthStar(ctx, cx, cy, color, pulse) {
+  ctx.fillStyle = color;
+  const arm = pulse > 0.5 ? 5 : 4;
+  ctx.fillRect(cx, cy, 2, 2);
+  for (let d = 1; d <= arm; d++) {
+    ctx.fillRect(cx, cy - d, 2, 1);
+    ctx.fillRect(cx, cy + 1 + d, 2, 1);
+    ctx.fillRect(cx - d, cy, 1, 2);
+    ctx.fillRect(cx + 1 + d, cy, 1, 2);
+  }
+  ctx.fillRect(cx - 2, cy - 2, 1, 1);
+  ctx.fillRect(cx + 3, cy - 2, 1, 1);
+  ctx.fillRect(cx - 2, cy + 3, 1, 1);
+  ctx.fillRect(cx + 3, cy + 3, 1, 1);
+}
+
+const canvas = document.getElementById('galleonCanvas');
+const ctx = canvas.getContext('2d');
+
+function renderGalleonFrame(nowMs) {
+  const t = nowMs / 1000;
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const isAlert = state.heading >= 65;
+  const pal = getPalette(state.theme, isAlert);
+  const layout = VARIANTS[state.variantIdx].key;
+
+  const cx = Math.floor(W / 2);
+  const cy = Math.floor(H * 0.60);
+
+  if (layout === 'A') {
+    const R = 43;
+    const steps = 40;
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2 - Math.PI / 2;
+      const rx = Math.round(cx + Math.cos(a) * R);
+      const ry = Math.round(cy - 3 + Math.sin(a) * (R * 0.88));
+      const isCardinal = i % 10 === 0;
+      ctx.fillStyle = i === 0 ? pal.red : isCardinal ? pal.ringStrong : pal.ring;
+      ctx.fillRect(rx, ry, isCardinal ? 2 : 1, isCardinal ? 2 : 1);
+    }
+    const hRad = (state.heading * Math.PI) / 180 - Math.PI / 2;
+    const tx = Math.round(cx + Math.cos(hRad) * R);
+    const ty = Math.round(cy - 3 + Math.sin(hRad) * (R * 0.88));
+    ctx.fillStyle = pal.red;
+    ctx.fillRect(tx - 1, ty - 1, 3, 3);
+  } else if (layout === 'B') {
+    ctx.fillStyle = pal.ring;
+    for (let x = 10; x < W - 10; x += 6) {
+      ctx.fillRect(x, 30, 1, 1);
+      ctx.fillRect(x, 70, 1, 1);
+      ctx.fillRect(x, 98, 1, 1);
+    }
+    for (let y = 20; y < cy - 16; y += 4) {
+      ctx.fillStyle = isAlert ? 'rgba(215,25,33,0.42)' : pal.ring;
+      ctx.fillRect(cx, y, 1, 1);
+    }
+  } else {
+    ctx.fillStyle = pal.ring;
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const rx = Math.round(cx + Math.cos(a) * 32);
+      const ry = Math.round(cy + 14 + Math.sin(a) * 10);
+      ctx.fillRect(rx, ry, 1, 1);
+    }
+  }
+
+  // North Star at top center
+  drawNorthStar(ctx, cx - 1, 9, pal.star, (Math.sin(t * 2.4) + 1) / 2);
+
+  // Cute bobbing water ripples beneath the hull
+  const bobY = Math.sin(t * 2.3) * 1.8;
+  const rock = Math.sin(t * 1.6) * 0.055;
+  ctx.fillStyle = pal.water;
+  const waveShift = Math.floor(t * 4) % 6;
+  for (let i = -3; i <= 3; i++) {
+    const wx = cx + i * 9 + ((i % 2 === 0 ? waveShift : -waveShift) % 3);
+    const wy = Math.round(cy + 19 + Math.sin(t * 2.3 + i) * 1.3);
+    ctx.fillRect(wx, wy, 4, 1);
+  }
+
+  // Cute animated wind streamlines & curls!
+  if (state.wind !== 'calm') {
+    const dirY = state.wind === 'tailwind' ? 1 : -1;
+    const speed = state.wind === 'tailwind' ? 16 : 21;
+    const streams = [
+      { x: cx - 35, flip: -1, off: 0 },
+      { x: cx + 35, flip: 1, off: 34 },
+      { x: cx - 25, flip: -1, off: 62 },
+      { x: cx + 25, flip: 1, off: 88 }
+    ];
+    for (const s of streams) {
+      const travel = ((t * speed + s.off) % 82);
+      const syPos = dirY === 1 ? (H - 12 - travel) : (22 + travel);
+      if (syPos > 22 && syPos < H - 14) {
+        drawWindStream(ctx, s.x, syPos, dirY, s.flip, t * 2.2 + s.off, pal.wind, pal.windSoft);
+      }
+    }
+  }
+
+  // Project & paint 3D Voxel Mini-Galleon!
+  const headingRad = (state.heading * Math.PI) / 180;
+  // Gentle 3/4 nautical charm offset so the billowing sails & hull read clearly at 0° and 180°
+  const charmYaw = 0.42 * Math.cos(headingRad * 2);
+  const yaw = headingRad + charmYaw;
+
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+  const pitch = 0.42 + rock;
+  const cosP = Math.cos(pitch);
+  const sinP = Math.sin(pitch);
+
+  const scale = layout === 'C' ? 2.15 : 2.45;
+  const voxels = buildGalleonVoxels(state.wind, t);
+
+  const projected = voxels.map(pt => {
+    const rx = pt.x * cosY + pt.z * sinY;
+    const rz = -pt.x * sinY + pt.z * cosY;
+    const ry = pt.y;
+    const sx = cx + rx * scale;
+    const sy = (cy + 14 + bobY) - (ry * cosP + rz * sinP) * scale;
+    const depth = -rz * cosP + ry * sinP;
+    return { sx, sy, depth, mat: pt.mat };
+  });
+
+  projected.sort((a, b) => a.depth - b.depth);
+
+  const vSize = layout === 'C' ? 2 : 3;
+
+  if (pal.sailStroke) {
+    ctx.fillStyle = pal.sailStroke;
+    for (const p of projected) {
+      if (p.mat === 'sail' || p.mat === 'sailShade' || p.mat === 'figurehead') {
+        ctx.fillRect(Math.round(p.sx) - 1, Math.round(p.sy) - 1, vSize + 1, vSize + 1);
+      }
+    }
+  }
+
+  for (const p of projected) {
+    ctx.fillStyle = pal[p.mat] || pal.hull;
+    ctx.fillRect(Math.round(p.sx), Math.round(p.sy), vSize, vSize);
+  }
+
+  requestAnimationFrame(renderGalleonFrame);
+}
+
+// ============================================================
+// 4. GitHub Activity Widget Data & Renderer
+// ============================================================
+const ACTIVITY_ITEMS = [
+  { type: 'pr', glyph: 'PR', title: 'feat: Bayesian SRM guardrail', repo: 'ablift #142', badge: 'REVIEW', hot: true, age: '14m' },
+  { type: 'pr', glyph: 'PR', title: 'fix: Nothing Lucent alpha floor', repo: 't3-usage-widget #9', badge: 'CHECKS', hot: true, age: '1h' },
+  { type: 'issue', glyph: 'IS', title: 'Add Gemini quota parser fallback', repo: 't3-usage-widget #11', badge: 'ASSIGNED', hot: false, age: '3h' },
+  { type: 'disc', glyph: 'DS', title: 'RFC: North Star checklist schema', repo: 'voyager-skill #4', badge: '3 NEW', hot: false, age: '5h' },
+  { type: 'issue', glyph: 'IS', title: 'Support multiple repos in widget', repo: 'nothing-gh #2', badge: 'OPEN', hot: false, age: '1d' },
+  { type: 'disc', glyph: 'DS', title: 'Provider-agnostic skill CLI install', repo: 'voyager-skill #2', badge: 'IDEA', hot: false, age: '2d' }
+];
+
+function renderActivity() {
+  const list = document.getElementById('activityList');
+  const items = state.actFilter === 'all'
+    ? ACTIVITY_ITEMS.slice(0, 4)
+    : ACTIVITY_ITEMS.filter(i => i.type === state.actFilter);
+
+  list.innerHTML = items.map(it => `
+    <div class="act-row">
+      <div class="act-glyph ${it.hot ? 'hot' : ''}">${it.glyph}</div>
+      <div class="act-body">
+        <div class="act-title">${it.title}</div>
+        <div class="act-sub">
+          <span>${it.repo}</span>
+          <span>·</span>
+          <span class="${it.hot ? 'act-badge' : ''}">${it.badge}</span>
+        </div>
+      </div>
+      <span class="act-age">${it.age}</span>
+    </div>
+  `).join('');
+}
+
+// ============================================================
+// 5. GitHub Heatmap Widget Renderer (24 weeks x 7 days)
+// ============================================================
+const HEATMAP_WEEKS = 24;
+const HEATMAP_SEED = [];
+for (let i = 0; i < HEATMAP_WEEKS * 7; i++) {
+  const week = Math.floor(i / 7);
+  const day = i % 7;
+  // Deterministic organic contribution pattern with a recent 14-day streak
+  const daysFromEnd = HEATMAP_WEEKS * 7 - 1 - i;
+  let lvl;
+  if (daysFromEnd === 0) lvl = 5; // today
+  else if (daysFromEnd < 14) lvl = [2, 3, 4, 2, 3, 4, 1][i % 7];
+  else {
+    const hash = Math.abs(Math.sin(i * 12.9898 + week * 4.14) * 43758.5453) % 1;
+    const weekendDip = (day === 0 || day === 6) ? 0.22 : 0;
+    const v = hash - weekendDip;
+    lvl = v < 0.34 ? 0 : v < 0.56 ? 1 : v < 0.75 ? 2 : v < 0.90 ? 3 : 4;
+  }
+  HEATMAP_SEED.push(lvl);
+}
+
+function renderHeatmap() {
+  const grid = document.getElementById('heatmapGrid');
+  grid.style.gridTemplateColumns = `repeat(${HEATMAP_WEEKS}, minmax(0, 1fr))`;
+  grid.innerHTML = HEATMAP_SEED.map(lvl => {
+    let cls = 'hm-dot';
+    if (lvl === 5) cls += ' today';
+    else if (lvl === 4) cls += state.redPeaks ? ' peak' : ' l4';
+    else if (lvl > 0) cls += ` l${lvl}`;
+    return `<span class="${cls}"></span>`;
+  }).join('');
+}
+
+// ============================================================
+// 6. UI Sync
+// ============================================================
+function syncAll() {
+  const presetData = PRESETS[state.preset];
+  const isAlert = state.heading >= 65;
+  const hdgStr = String(state.heading).padStart(3, '0') + '°';
+
+  // Stage theme
+  const stage = document.getElementById('stage');
+  stage.className = `stage theme-${state.theme}`;
+
+  // NDot headers & big numbers
+  const fg = 'var(--w-fg)';
+  const red = 'var(--w-red)';
+  renderNdot(document.getElementById('voyagerTitle'), 'VOYAGER', { dot: 1.7, gap: 2.2, color: fg });
+  renderNdot(document.getElementById('activityTitle'), 'GITHUB FEED', { dot: 1.7, gap: 2.2, color: fg });
+  renderNdot(document.getElementById('heatmapTitle'), 'HEATMAP', { dot: 1.7, gap: 2.2, color: fg });
+  renderNdot(document.getElementById('ndotHeading'), hdgStr, { dot: 2.2, gap: 2.7, color: isAlert ? red : fg });
+  renderNdot(document.getElementById('ndotContrib'), '482', { dot: 2.6, gap: 3.1, color: fg });
+  renderNdot(document.getElementById('ndotToday'), '+9', { dot: 2.6, gap: 3.1, color: red });
+
+  // Voyager status & telemetry
+  const statusEl = document.getElementById('voyagerStatusMeta');
+  const statusText = state.heading < 25 ? 'ON COURSE' : state.heading < 65 ? 'MINOR DRIFT' : state.heading < 140 ? 'SLOP DRIFT!' : 'OFF COURSE!';
+  statusEl.textContent = statusText;
+  statusEl.className = `w-meta ${isAlert ? 'alert' : ''}`;
+
+  const windEl = document.getElementById('windLabel');
+  windEl.textContent = state.wind === 'tailwind' ? 'TAIL ↑' : state.wind === 'calm' ? 'CALM ·' : 'HEAD ↓';
+  windEl.className = `corner-v ${state.wind === 'headwind' ? 'alert' : ''}`;
+
+  document.getElementById('planLabel').textContent = `${presetData.done}/${presetData.total}`;
+  const driftEl = document.getElementById('driftLabel');
+  driftEl.textContent = `${presetData.driftCount} PRS`;
+  driftEl.className = `corner-v ${presetData.driftCount > 0 ? 'alert' : ''}`;
+
+  // Slider readout
+  document.getElementById('headingSlider').value = state.heading;
+  const dirLbl = state.heading < 25 ? 'N' : state.heading < 70 ? 'NE' : state.heading < 120 ? 'E' : state.heading < 160 ? 'SE' : 'S';
+  document.getElementById('headingReadout').textContent = `${hdgStr} ${dirLbl}`;
+
+  // Variant layout styling
+  const layout = VARIANTS[state.variantIdx];
+  const card = document.getElementById('voyagerCard');
+  card.classList.remove('layout-A', 'layout-B', 'layout-C');
+  card.classList.add(`layout-${layout.key}`);
+  card.classList.toggle('show-receipts', state.showReceipts);
+
+  const showCorners = layout.key !== 'B';
+  document.getElementById('statTL').style.display = 'flex';
+  document.getElementById('statTR').style.display = layout.key === 'C' ? 'none' : 'flex';
+  document.getElementById('statBL').style.display = showCorners && layout.key !== 'C' ? 'flex' : 'none';
+  document.getElementById('statBR').style.display = showCorners && layout.key !== 'C' ? 'flex' : 'none';
+  document.getElementById('layoutBBar').style.display = layout.key === 'B' ? 'block' : 'none';
+
+  // Waypoint dot bar (Layout B)
+  const pct = Math.round((presetData.done / presetData.total) * 100);
+  document.getElementById('planPctMeta').textContent = `${pct}% · ${presetData.driftCount} DRIFT`;
+  const track = document.getElementById('planTrack');
+  track.innerHTML = Array.from({ length: presetData.total }, (_, idx) => {
+    if (idx < presetData.done) return '<span class="plan-dot done"></span>';
+    if (idx < presetData.done + Math.min(presetData.driftCount, presetData.total - presetData.done)) {
+      return '<span class="plan-dot drift"></span>';
+    }
+    return '<span class="plan-dot"></span>';
+  }).join('');
+
+  // Receipts list
+  document.getElementById('receiptsList').innerHTML = presetData.receipts.map(r => `
+    <div class="receipt-row">
+      <div class="receipt-title">
+        ${r.pr} ${r.title}
+        <span class="receipt-sub">${r.sub}</span>
+      </div>
+      <span class="receipt-tag ${r.kind}">${r.tag}</span>
+    </div>
+  `).join('');
+
+  document.getElementById('voyagerTapHint').textContent = state.showReceipts ? 'TAP SHIP' : 'TAP LOG';
+  document.getElementById('variantLabel').textContent = layout.label;
+
+  // Sync active buttons
+  document.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('active', b.dataset.preset === state.preset));
+  document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('active', b.dataset.theme === state.theme));
+  document.querySelectorAll('[data-wind]').forEach(b => b.classList.toggle('active', b.dataset.wind === state.wind));
+
+  renderActivity();
+  renderHeatmap();
+}
+
+// ============================================================
+// 7. Wire Events
+// ============================================================
+document.querySelectorAll('[data-preset]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const p = btn.dataset.preset;
+    state.preset = p;
+    state.heading = PRESETS[p].heading;
+    state.wind = PRESETS[p].wind;
+    syncAll();
+  });
+});
+
+document.querySelectorAll('[data-theme]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.theme = btn.dataset.theme;
+    syncAll();
+  });
+});
+
+document.querySelectorAll('[data-wind]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.wind = btn.dataset.wind;
+    syncAll();
+  });
+});
+
+document.getElementById('headingSlider').addEventListener('input', e => {
+  state.heading = Number(e.target.value);
+  syncAll();
+});
+
+document.getElementById('voyagerCard').addEventListener('click', () => {
+  state.showReceipts = !state.showReceipts;
+  syncAll();
+});
+
+document.querySelectorAll('#actTabs .mini-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.actFilter = btn.dataset.filter;
+    document.querySelectorAll('#actTabs .mini-tab').forEach(b => b.classList.toggle('active', b === btn));
+    renderActivity();
+  });
+});
+
+document.getElementById('hmPaletteBtn').addEventListener('click', e => {
+  state.redPeaks = !state.redPeaks;
+  e.target.textContent = state.redPeaks ? 'RED PEAKS' : 'MONO ONLY';
+  renderHeatmap();
+});
+
+document.getElementById('prevVariant').addEventListener('click', () => {
+  state.variantIdx = (state.variantIdx + VARIANTS.length - 1) % VARIANTS.length;
+  syncAll();
+});
+document.getElementById('nextVariant').addEventListener('click', () => {
+  state.variantIdx = (state.variantIdx + 1) % VARIANTS.length;
+  syncAll();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowLeft') {
+    state.variantIdx = (state.variantIdx + VARIANTS.length - 1) % VARIANTS.length;
+    syncAll();
+  } else if (e.key === 'ArrowRight') {
+    state.variantIdx = (state.variantIdx + 1) % VARIANTS.length;
+    syncAll();
+  }
+});
+
+// Boot
+syncAll();
+requestAnimationFrame(renderGalleonFrame);
+</script>
+</body>
+</html>

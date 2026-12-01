@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Nothing GitHub</string>
+    <string name="widget_heatmap_name">GitHub Heatmap</string>
+    <string name="widget_heatmap_desc">Nothing OS dot-matrix GitHub contribution heatmap</string>
+    <string name="widget_feed_name">GitHub Feed</string>
+    <string name="widget_feed_desc">Nothing OS scrollable GitHub PRs, Issues, and Discussions</string>
+    <string name="widget_voyager_name">Voyager Bearing</string>
+    <string name="widget_voyager_desc">Nothing OS North Star &amp; drift mini-galleon widget</string>
+</resources>

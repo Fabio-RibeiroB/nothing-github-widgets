@@ -1,0 +1,41 @@
+<!-- 4-frame bobbing loop using Android's RemoteViews-compatible ViewFlipper. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg">
+
+    <ViewFlipper
+        android:id="@+id/flipper"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoStart="true"
+        android:flipInterval="900">
+
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+            <ImageView android:id="@+id/frame0_mono" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:tint="@color/widget_fg" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/frame0_red" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:tint="@color/nothing_red" android:importantForAccessibility="no" />
+        </FrameLayout>
+
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+            <ImageView android:id="@+id/frame1_mono" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:tint="@color/widget_fg" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/frame1_red" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:tint="@color/nothing_red" android:importantForAccessibility="no" />
+        </FrameLayout>
+
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+            <ImageView android:id="@+id/frame2_mono" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:tint="@color/widget_fg" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/frame2_red" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:tint="@color/nothing_red" android:importantForAccessibility="no" />
+        </FrameLayout>
+
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+            <ImageView android:id="@+id/frame3_mono" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:tint="@color/widget_fg" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/frame3_red" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:tint="@color/nothing_red" android:importantForAccessibility="no" />
+        </FrameLayout>
+    </ViewFlipper>
+
+    <FrameLayout
+        android:id="@+id/footer_tap"
+        android:layout_width="match_parent"
+        android:layout_height="32dp"
+        android:layout_gravity="bottom" />
+</FrameLayout>

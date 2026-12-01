@@ -1,0 +1,58 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Unit tests and widget previews
+        run: gradle --no-daemon testDebugUnitTest
+
+      - name: Signing key
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          mkdir -p ~/.config/nothing-gh-widgets
+          echo "$KEYSTORE_B64" | base64 -d > ~/.config/nothing-gh-widgets/release.p12
+          {
+            echo "storeFile=$HOME/.config/nothing-gh-widgets/release.p12"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=nothinggh"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > ~/.config/nothing-gh-widgets/keystore.properties
+
+      - name: Build release APK
+        if: env.KEYSTORE_B64 != ''
+        run: gradle --no-daemon assembleRelease && cp app/build/outputs/apk/release/app-release.apk nothing-github-widgets.apk
+
+      - name: Build debug APK
+        if: env.KEYSTORE_B64 == ''
+        run: gradle --no-daemon assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk nothing-github-widgets.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nothing-github-widgets-apk
+          path: nothing-github-widgets.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widget-previews
+          path: app/build/previews/

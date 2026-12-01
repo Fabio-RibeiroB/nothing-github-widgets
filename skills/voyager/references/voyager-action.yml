@@ -1,0 +1,146 @@
+# Optional GitHub Action: drop into .github/workflows/voyager.yml
+# Works with any OpenAI-compatible chat completions endpoint (OpenAI, OpenRouter, Gemini OpenAI-compat, Groq, etc.)
+# Required repo secrets:
+#   VOYAGER_API_KEY   - your LLM API key
+# Optional repo variables:
+#   VOYAGER_API_BASE  - defaults to https://api.openai.com/v1
+#   VOYAGER_MODEL     - defaults to gpt-4.1-mini
+name: Voyager Bearing
+
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  voyager:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Score recent PRs against .voyager/NORTH_STAR.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VOYAGER_API_KEY: ${{ secrets.VOYAGER_API_KEY }}
+          VOYAGER_API_BASE: ${{ vars.VOYAGER_API_BASE || 'https://api.openai.com/v1' }}
+          VOYAGER_MODEL: ${{ vars.VOYAGER_MODEL || 'gpt-4.1-mini' }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, math, os, re, subprocess, urllib.request
+          from datetime import datetime, timezone
+
+          north_star_path = ".voyager/NORTH_STAR.md"
+          if not os.path.exists(north_star_path):
+              raise SystemExit("Missing .voyager/NORTH_STAR.md — run the voyager skill first.")
+          north_star = open(north_star_path).read()
+
+          # Count checklist waypoints
+          done = len(re.findall(r"(?m)^-\s+\[[xX]\]", north_star))
+          todo = len(re.findall(r"(?m)^-\s+\[ \]", north_star))
+          total = done + todo
+          mission_m = re.search(r"Mission.*?:\*\*\s*(.+)", north_star)
+          mission = mission_m.group(1).strip() if mission_m else os.environ["REPO"]
+
+          # Fetch last 10 merged PRs via gh
+          prs_raw = subprocess.check_output([
+              "gh", "pr", "list", "--state", "merged", "--limit", "10",
+              "--json", "number,title,url,additions,deletions,body"
+          ], text=True)
+          prs = json.loads(prs_raw)
+
+          prompt = (
+              "Classify each PR strictly against this NORTH_STAR.md. "
+              "Return ONLY valid JSON: {\"items\":[{\"number\":int,\"bucket\":\"on_plan|maintenance|deviation|violation\","
+              "\"waypoint\":\"W1\"|null,\"reason\":\"short <=70 char receipt\"}]}.\n\n"
+              f"NORTH_STAR.md:\n{north_star}\n\nPRs:\n{json.dumps(prs)}"
+          )
+          req = urllib.request.Request(
+              os.environ["VOYAGER_API_BASE"].rstrip("/") + "/chat/completions",
+              data=json.dumps({
+                  "model": os.environ["VOYAGER_MODEL"],
+                  "temperature": 0,
+                  "response_format": {"type": "json_object"},
+                  "messages": [{"role": "user", "content": prompt}],
+              }).encode(),
+              headers={
+                  "Authorization": f"Bearer {os.environ['VOYAGER_API_KEY']}",
+                  "Content-Type": "application/json",
+              },
+          )
+          with urllib.request.urlopen(req, timeout=60) as resp:
+              content = json.loads(resp.read())["choices"][0]["message"]["content"]
+          classified = {i["number"]: i for i in json.loads(content).get("items", [])}
+
+          angles = {"on_plan": 0, "maintenance": 12, "deviation": 75, "violation": 165}
+          receipts, num, den, on_plan_w, bad_w, violations, drift_prs = [], 0.0, 0.0, 0.0, 0.0, 0, 0
+          for idx, pr in enumerate(prs):
+              c = classified.get(pr["number"], {"bucket": "maintenance", "reason": "Unclassified"})
+              bucket = c.get("bucket", "maintenance")
+              if bucket not in angles:
+                  bucket = "maintenance"
+              lines = int(pr.get("additions", 0)) + int(pr.get("deletions", 0))
+              w = (0.85 ** idx) * math.log2(2 + max(lines, 1))
+              num += angles[bucket] * w
+              den += w
+              if bucket == "on_plan":
+                  on_plan_w += w
+              elif bucket in ("deviation", "violation"):
+                  bad_w += w
+                  drift_prs += 1
+              if bucket == "violation":
+                  violations += 1
+              receipts.append({
+                  "number": pr["number"],
+                  "title": pr["title"],
+                  "url": pr["url"],
+                  "bucket": bucket,
+                  "waypoint": c.get("waypoint"),
+                  "reason": c.get("reason", ""),
+                  "additions": int(pr.get("additions", 0)),
+                  "deletions": int(pr.get("deletions", 0)),
+              })
+
+          heading = int(round(num / den)) if den > 0 else 0
+          wind = "headwind" if (violations > 0 or (den > 0 and bad_w / den >= 0.4)) else (
+              "tailwind" if (den > 0 and on_plan_w / den >= 0.45) else "calm"
+          )
+
+          status = {
+              "version": 1,
+              "repo": os.environ["REPO"],
+              "northStar": mission,
+              "updatedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+              "headingDeg": max(0, min(180, heading)),
+              "wind": wind,
+              "plan": {"done": done, "total": total, "driftPrs": drift_prs},
+              "receipts": receipts,
+          }
+          os.makedirs(".voyager", exist_ok=True)
+          with open(".voyager/status.json", "w") as f:
+              json.dump(status, f, indent=2)
+          PY
+
+      - name: Commit .voyager/status.json to voyager-status branch
+        run: |
+          cp .voyager/status.json /tmp/voyager-status.json
+          git config user.name "voyager-bot"
+          git config user.email "voyager-bot@users.noreply.github.com"
+          git fetch origin voyager-status || true
+          if git show-ref --verify --quiet refs/remotes/origin/voyager-status; then
+            git checkout -B voyager-status origin/voyager-status
+          else
+            git checkout --orphan voyager-status
+            git rm -rf . || true
+          fi
+          mkdir -p .voyager
+          cp /tmp/voyager-status.json .voyager/status.json
+          git add .voyager/status.json
+          git diff --cached --quiet || (git commit -m "chore(voyager): update heading" && git push origin voyager-status)

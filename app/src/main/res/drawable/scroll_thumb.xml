@@ -1,0 +1,9 @@
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="6dp"
+    android:insetRight="2dp">
+    <shape android:shape="rectangle">
+        <size android:width="2dp" />
+        <solid android:color="@color/scroll_thumb" />
+        <corners android:radius="1dp" />
+    </shape>
+</inset>
