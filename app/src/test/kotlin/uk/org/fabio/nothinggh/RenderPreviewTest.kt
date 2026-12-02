@@ -57,13 +57,22 @@ class RenderPreviewTest {
         // 3. Voyager (on-course 2x3, slop-drift 2x3, and compact 2x2)
         val voyagerRenderer = VoyagerRenderer(ctx)
         val onCourse = VoyagerStatus("Fabio-RibeiroB/ablift", "Fast trustworthy experimentation", now, 8, VoyagerWind.TAILWIND, 8, 12, 0, emptyList())
-        val slopDrift = VoyagerStatus("Fabio-RibeiroB/ablift", "Fast trustworthy experimentation", now, 118, VoyagerWind.HEADWIND, 8, 12, 4, emptyList())
+        val slopDrift = VoyagerStatus("Fabio-RibeiroB/ablift", "Fast trustworthy experimentation", now, 118, VoyagerWind.HEADWIND, 8, 12, 4, List(2) { VoyagerReceipt(it, "extra dashboard", "", VoyagerBucket.VIOLATION, null, "Crosses R3", 900, 10) })
 
-        val vOn = voyagerRenderer.render(177f, 260f, onCourse, ok, frame = 0)
+        val vOn = voyagerRenderer.render(177f, 260f, onCourse, ok)
         savePng("voyager-oncourse-2x3-dark", voyagerRenderer.composite(vOn))
         savePng("voyager-oncourse-2x3-light", voyagerRenderer.composite(vOn, foreground = 0xFF000000.toInt(), background = 0xFFF2F2F2.toInt()))
-        savePng("voyager-slopdrift-2x3-dark", voyagerRenderer.composite(voyagerRenderer.render(177f, 260f, slopDrift, ok, frame = 1)))
-        savePng("voyager-compact-2x2-dark", voyagerRenderer.composite(voyagerRenderer.render(159f, 160f, onCourse, ok, frame = 0)))
+        savePng("voyager-slopdrift-2x3-dark", voyagerRenderer.composite(voyagerRenderer.render(177f, 260f, slopDrift, ok)))
+        savePng("voyager-compact-2x2-dark", voyagerRenderer.composite(voyagerRenderer.render(159f, 160f, onCourse, ok)))
+
+        val ablift = VoyagerStatus("Fabio-RibeiroB/ablift", "Trustworthy A/B testing CLI", now, 3, VoyagerWind.TAILWIND, 3, 6, 0, emptyList())
+        savePng("voyager-ablift-2x3-dark", voyagerRenderer.composite(voyagerRenderer.render(177f, 260f, ablift, ok)))
+        savePng("voyager-ablift-4x4-dark", voyagerRenderer.composite(voyagerRenderer.render(330f, 340f, ablift, ok)))
+
+        for (frame in 0..Bob.FRAMES) {
+            val layers = voyagerRenderer.render(177f, 260f, ablift, ok, Bob.offset(frame), Bob.flow(frame))
+            savePng("voyager-ablift-bob-%02d".format(frame), voyagerRenderer.composite(layers))
+        }
 
         assertTrue(File(out, "voyager-oncourse-2x3-dark.png").exists())
         assertTrue(File(out, "heatmap-4x2-dark.png").exists())

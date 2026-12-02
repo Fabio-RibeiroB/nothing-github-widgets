@@ -85,15 +85,7 @@ class SettingsActivity : Activity() {
             typeface = style.mono
             textSize = 12f
         }
-        val bobbingBox = CheckBox(this).apply {
-            text = "Gentle bobbing animation on Voyager galleon"
-            isChecked = store.voyagerBobbing
-            setTextColor(Color.WHITE)
-            typeface = style.mono
-            textSize = 12f
-        }
         root.addView(redPeaksBox)
-        root.addView(bobbingBox)
 
         val saveBtn = Button(this).apply {
             text = "SAVE & REFRESH WIDGETS"
@@ -108,7 +100,6 @@ class SettingsActivity : Activity() {
                 store.githubToken = tokenInput.text.toString()
                 store.voyagerSource = voyagerInput.text.toString()
                 store.heatmapRedPeaks = redPeaksBox.isChecked
-                store.voyagerBobbing = bobbingBox.isChecked
                 val selected = radioIds.entries.firstOrNull { it.value == filterGroup.checkedRadioButtonId }?.key ?: "ALL"
                 store.feedFilter = selected
                 RefreshJob.ensurePeriodic(this@SettingsActivity)

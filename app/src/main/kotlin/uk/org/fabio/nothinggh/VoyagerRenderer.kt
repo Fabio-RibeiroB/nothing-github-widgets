@@ -17,13 +17,11 @@ import kotlin.math.sin
 
 /**
  * Renders the Nothing OS Voyager widget: a 3D voxel mini-galleon with billowing square sails,
- * fluttering Nothing-red pennant flag, breezy wind streamlines & curls, and a North Star beacon.
+ * Nothing-red pennant flag, wind streamlines in perspective, and a North Star beacon.
  *
  * Auto-adapts by widget size:
  * - Compact (2x2): tight tile with North Star, mini-galleon, wind curls, and bold HDG readout.
  * - Full (2x3+): dotted Nothing Compass Ring + bearing tick + 4 corner telemetry readouts.
- *
- * Supports 4 animation frames (frame = 0..3) for gentle bobbing inside Android's ViewFlipper.
  */
 class VoyagerRenderer(context: Context) {
     private val style = NothingStyle(context)
@@ -40,7 +38,8 @@ class VoyagerRenderer(context: Context) {
         heightDp: Float,
         status: VoyagerStatus?,
         fetchStatus: NothingStyle.FetchStatus,
-        frame: Int = 0,
+        bob: Float = 0f,
+        flow: Float? = null,
     ): NothingStyle.Layers {
         val (layers, canvases) = style.newLayers(widthDp, heightDp)
         val (mono, red) = canvases
@@ -59,17 +58,17 @@ class VoyagerRenderer(context: Context) {
         }
 
         val compact = heightDp < 195f || widthDp < 140f
+        val project = status.repo.substringAfter('/', status.repo)
         val topY = style.drawHeader(
             mono, red, x0, x1, pad,
-            title = "VOYAGER",
+            title = project,
             rightText = if (compact) "${status.planDone}/${status.planTotal}" else status.statusLabel,
             rightHot = !compact && status.isAlert,
             scale = if (compact) 0.9f else 1f,
         )
 
-        val footerH = style.px(16f)
         val stageTop = topY + style.px(2f)
-        val stageBottom = hPx - pad - footerH
+        val stageBottom = hPx - pad
         val stageH = max(style.px(70f), stageBottom - stageTop)
         val stageW = x1 - x0
 
@@ -98,18 +97,18 @@ class VoyagerRenderer(context: Context) {
             val wp = if (wHot) vRedPaint else vPaint
             (if (wHot) red else mono).drawText(windTxt, x1 - wp.measureText(windTxt), tlKeyBase + style.px(12f), wp)
 
-            // Bottom-left: PLAN
+            // Bottom-left: waypoints reached
             val blValY = stageBottom - style.px(2f)
             val blKeyY = blValY - style.px(12f)
-            mono.drawText("PLAN", x0, blKeyY, kPaint)
-            mono.drawText("${status.planDone}/${status.planTotal}", x0, blValY, vPaint)
+            mono.drawText("WAYPOINTS", x0, blKeyY, kPaint)
+            mono.drawText("${status.planDone}/${status.planTotal} DONE", x0, blValY, vPaint)
 
-            // Bottom-right: DRIFT
-            val driftTxt = "${status.driftPrs} PRS"
-            val dHot = status.driftPrs > 0
-            mono.drawText("DRIFT", x1 - kPaint.measureText("DRIFT"), blKeyY, kPaint)
-            val dp = if (dHot) vRedPaint else vPaint
-            (if (dHot) red else mono).drawText(driftTxt, x1 - dp.measureText(driftTxt), blValY, dp)
+            // Bottom-right: reefs hit (PRs that crossed a non-goal)
+            val reefTxt = "${status.reefsHit} HIT"
+            val hit = status.reefsHit > 0
+            mono.drawText("REEFS", x1 - kPaint.measureText("REEFS"), blKeyY, kPaint)
+            val dp = if (hit) vRedPaint else vPaint
+            (if (hit) red else mono).drawText(reefTxt, x1 - dp.measureText(reefTxt), blValY, dp)
         }
 
         // Virtual pixel stage centered in the widget
@@ -118,31 +117,13 @@ class VoyagerRenderer(context: Context) {
         val cx = wPx / 2f
         val cy = stageTop + stageH * (if (compact) 0.56f else 0.57f)
 
-        drawSeaScene(mono, red, cx, cy, pixelUnit, status, compact, frame)
+        drawSeaScene(mono, red, cx, cy, pixelUnit, status, compact, bob, flow)
 
-        // Footer
-        val footPaint = style.textPaint(style.mono, style.px(8.5f), 0.56f)
-        val footY = hPx - pad - footPaint.descent()
-        val shortRepo = status.repo.substringAfter('/', status.repo).uppercase(Locale.US)
-        val leftFoot = if (compact) shortRepo else "$shortRepo · NORTH STAR"
-        mono.drawText(style.clip(leftFoot, stageW * 0.68f, footPaint), x0, footY, footPaint)
-
-        var rightX = x1
+        // A failed refresh is the only thing allowed along the bottom edge.
         if (fetchStatus.failing) {
             val bang = style.textPaint(style.ndot, style.px(12f), 1f)
-            val bw = bang.measureText("!")
-            red.drawText("!", rightX - bw, footY, bang)
-            rightX -= bw + style.px(4f)
+            red.drawText("!", cx - bang.measureText("!") / 2f, stageBottom - style.px(2f), bang)
         }
-        val tapHint = if (compact) {
-            when {
-                status.headingDeg < 25 -> "ON COURSE"
-                status.headingDeg < 65 -> "DRIFT"
-                status.headingDeg < 140 -> "SLOP!"
-                else -> "OFF!"
-            }
-        } else "TAP LOG"
-        mono.drawText(tapHint, rightX - footPaint.measureText(tapHint), footY, footPaint)
 
         return layers
     }
@@ -155,10 +136,9 @@ class VoyagerRenderer(context: Context) {
         u: Float,
         status: VoyagerStatus,
         compact: Boolean,
-        frame: Int,
+        bob: Float,
+        flow: Float?,
     ) {
-        val phase = (frame % 4) * (PI / 2.0)
-
         fun pxRect(canvas: Canvas, gx: Float, gy: Float, gw: Float, gh: Float, paint: Paint) {
             val l = cx + gx * u
             val t = cy + gy * u
@@ -198,7 +178,7 @@ class VoyagerRenderer(context: Context) {
         val starCanvas = if (status.isAlert) red else mono
         val starPaint = style.fillPaint(1f)
         val starY = if (compact) -42f else -48f
-        val arm = if (frame % 2 == 0) 4 else 3
+        val arm = 4
         pxRect(starCanvas, -1f, starY, 2f, 2f, starPaint)
         for (d in 1..arm) {
             pxRect(starCanvas, -1f, starY - d, 2f, 1f, starPaint)
@@ -212,42 +192,20 @@ class VoyagerRenderer(context: Context) {
         pxRect(starCanvas, 2f, starY + 3f, 1f, 1f, starPaint)
 
         // 3. Water ripples
-        val bobY = (sin(phase) * 1.8).toFloat()
-        val rock = (sin(phase + 0.6) * 0.05).toFloat()
         for (i in -3..3) {
-            val wx = i * 9f + if (i % 2 == 0) (frame % 3).toFloat() else -(frame % 3).toFloat()
-            val wy = 19f + (sin(phase + i) * 1.2).toFloat()
+            val wx = i * 9f
+            val wy = 19f + (sin(i.toDouble()) * 1.2).toFloat()
             pxRect(mono, wx, wy, 4f, 1.1f, waterPaint)
         }
 
-        // 4. Breezy wind streamlines + curls
-        if (status.wind != VoyagerWind.CALM) {
-            val dirY = if (status.wind == VoyagerWind.TAILWIND) 1f else -1f
-            val windCanvas = if (status.isAlert) red else mono
-            val windBright = style.fillPaint(if (status.isAlert) 0.85f else 0.52f)
-            val windSoft = style.fillPaint(if (status.isAlert) 0.35f else 0.22f)
-            val streams = listOf(
-                Triple(-31f, -1f, 4f),
-                Triple(31f, 1f, 18f),
-                Triple(-21f, -1f, 32f),
-                Triple(21f, 1f, 44f),
-            )
-            val shift = frame * 10f
-            val tailPts = listOf(0f to 5f, 0f to 8f, 1f to 11f, 1f to 14f, 0f to 16f)
-            val headPts = listOf(0f to 0f, 0f to -2f, 1f to -4f, 2f to -5f, 4f to -5f, 5f to -4f, 5f to -2f, 4f to -1f, 3f to -2f)
-            for ((sx, flip, off) in streams) {
-                val travel = (shift + off) % 52f
-                val sy = if (dirY > 0f) 18f - travel else -24f + travel
-                if (sy > -26f && sy < 19f) {
-                    for ((tx, ty) in tailPts) {
-                        pxRect(windCanvas, sx + tx * flip, sy + ty * dirY, 1.1f, 1.8f, windSoft)
-                    }
-                    for ((hx, hy) in headPts) {
-                        pxRect(windCanvas, sx + hx * flip, sy + hy * dirY, 1.2f, 1.2f, windBright)
-                    }
-                }
-            }
+        // 4. Wind streamlines in perspective: far points converge towards the North Star and
+        // shrink; those beyond the ship are drawn before it and nearer ones after.
+        val wind = if (status.wind == VoyagerWind.CALM) emptyList() else windPoints(status.wind, flow)
+        val windCanvas = if (status.isAlert) red else mono
+        fun drawWind(points: List<WindPoint>) {
+            for (p in points) pxRect(windCanvas, p.sx - p.size / 2f, p.sy - p.size / 2f, p.size, p.size, style.fillPaint(p.alpha))
         }
+        drawWind(wind.filter { it.z > 0f })
 
         // 5. 3D Voxel Mini-Galleon
         val headingRad = Math.toRadians(status.headingDeg.toDouble())
@@ -255,18 +213,18 @@ class VoyagerRenderer(context: Context) {
         val yaw = headingRad + charmYaw
         val cosY = cos(yaw).toFloat()
         val sinY = sin(yaw).toFloat()
-        val pitch = 0.42f + rock
+        val pitch = CAMERA_PITCH + bob * 0.012f // a slight rock with each swell
         val cosP = cos(pitch.toDouble()).toFloat()
         val sinP = sin(pitch.toDouble()).toFloat()
 
         val scale = if (compact) 2.05f else 2.28f
-        val voxels = buildGalleonVoxels(status.wind, phase)
+        val voxels = buildGalleonVoxels(status.wind)
         val projected = voxels.map { pt ->
             val rx = pt.x * cosY + pt.z * sinY
             val rz = -pt.x * sinY + pt.z * cosY
             val ry = pt.y
             val sx = rx * scale
-            val sy = (14f + bobY) - (ry * cosP + rz * sinP) * scale
+            val sy = DECK_Y + bob - (ry * cosP + rz * sinP) * scale
             val depth = -rz * cosP + ry * sinP
             Projected(sx, sy, depth, pt.mat)
         }.sortedBy { it.depth }
@@ -302,12 +260,72 @@ class VoyagerRenderer(context: Context) {
                 pxRect(mono, gx, gy, vSize, vSize, clearPaint)
                 pxRect(red, gx, gy, vSize, vSize, paints.getValue(p.mat))
             } else {
+                pxRect(red, gx, gy, vSize, vSize, clearPaint) // hide red wind behind the ship
                 pxRect(mono, gx, gy, vSize, vSize, paints.getValue(p.mat))
             }
         }
+
+        drawWind(wind.filter { it.z <= 0f })
     }
 
-    private fun buildGalleonVoxels(wind: VoyagerWind, phase: Double): List<Voxel> {
+    private class WindPoint(val sx: Float, val sy: Float, val z: Float, val size: Float, val alpha: Float)
+
+    /**
+     * Streams running along the north-south axis beside the ship, each ending in a curl at its
+     * leading end: away from the viewer (towards the star) for a tailwind, towards the viewer for
+     * a headwind. World units match the voxels; +z is north, i.e. further from the camera.
+     * A non-null [flow] sends bright gusts along each stream in the direction of the wind.
+     */
+    private fun windPoints(wind: VoyagerWind, flow: Float?): List<WindPoint> {
+        val tail = wind == VoyagerWind.TAILWIND
+        val out = ArrayList<WindPoint>(400)
+        /** [along] is the distance down the stream: 0 at its tail, 1 where the curl starts. */
+        fun add(x: Float, y: Float, z: Float, strength: Float, along: Float) {
+            val gust = flow?.let {
+                val phase = along * GUSTS_PER_STREAM - it
+                val behindCrest = 1f - (phase - floor(phase))
+                (1f - behindCrest * 1.6f).coerceAtLeast(0f)
+            }
+            val near = WIND_FOCAL / (WIND_FOCAL + z) // > 1 in front of the mast, < 1 beyond it
+            val sx = x * near * WIND_SCALE
+            val ground = HORIZON_Y + (DECK_Y - HORIZON_Y) * near
+            val sy = ground - y * cos(CAMERA_PITCH.toDouble()).toFloat() * near * WIND_SCALE
+            val depthFade = (0.35f + 0.65f * (near - 0.6f) / 0.8f).coerceIn(0.35f, 1f)
+            val size = 1.5f * near * (if (gust == null) 1f else 0.8f + 0.6f * gust)
+            val alpha = if (gust == null) strength else strength * 0.3f + gust * 0.8f
+            out += WindPoint(sx, sy, z, size, (alpha * depthFade).coerceIn(0.08f, 1f))
+        }
+        // x beside the ship, height above the water, tail z, head z (given for a tailwind).
+        val streams = listOf(
+            Stream(-12f, 1f, -10f, 9f),
+            Stream(12.5f, 4f, -7f, 15f),
+            Stream(-11f, 11f, -2f, 19f),
+            Stream(11f, 13f, -10f, 5f),
+        )
+        for ((x, height, south, north) in streams) {
+            val from = if (tail) south else north
+            val to = if (tail) north else south
+            val side = if (x < 0f) -1f else 1f
+            val steps = 22
+            for (i in 0..steps) {
+                val t = i / steps.toFloat()
+                add(x + side * sin(t * PI).toFloat() * 1.2f, height, from + (to - from) * t, 0.12f + 0.78f * t, along = t)
+            }
+            // The curl lifts off the head and winds outwards, shrinking.
+            for (i in 1..20) {
+                val t = i / 20f
+                val a = t * 1.7f * PI.toFloat()
+                val r = 2.8f * (1f - 0.55f * t)
+                val ahead = if (tail) 1f else -1f
+                add(x + side * r * sin(a), height + 2.8f - r * cos(a), to + ahead * 1.5f * sin(a), 0.9f - 0.35f * t, along = 1f + 0.5f * t)
+            }
+        }
+        return out
+    }
+
+    private data class Stream(val x: Float, val height: Float, val south: Float, val north: Float)
+
+    private fun buildGalleonVoxels(wind: VoyagerWind): List<Voxel> {
         val v = ArrayList<Voxel>(420)
 
         // Plump rounded galleon hull
@@ -377,8 +395,6 @@ class VoyagerRenderer(context: Context) {
             VoyagerWind.CALM -> 1.2f
             VoyagerWind.HEADWIND -> 0.4f
         }
-        val flutter = (sin(phase) * if (wind == VoyagerWind.HEADWIND) 0.35 else 0.16).toFloat()
-
         for (x in -7..7) {
             v += Voxel(x.toFloat(), 11.4f, 1.3f, Mat.MAST)
             v += Voxel(x.toFloat(), 5.8f, 1.3f, Mat.MAST)
@@ -389,7 +405,7 @@ class VoyagerRenderer(context: Context) {
             val vCurve = sin(((y - 5.6) / 5.8) * PI).toFloat()
             for (x in -6..6) {
                 val hCurve = cos((x / 6.8) * (PI / 2.0)).toFloat()
-                val zSail = 1.4f + (puffBase + flutter) * vCurve * hCurve
+                val zSail = 1.4f + puffBase * vCurve * hCurve
                 val emblem = ((y == 8 || y == 9) && x == 0) || (y == 8 && abs(x) == 1)
                 val shade = abs(x) == 6 || y == 6
                 val mat = when {
@@ -406,15 +422,15 @@ class VoyagerRenderer(context: Context) {
             val vCurve = (0.75 + 0.25 * sin(((y - 12.8) / 2.2) * PI)).toFloat()
             for (x in -4..4) {
                 val hCurve = cos((x / 4.8) * (PI / 2.0)).toFloat()
-                val zSail = 1.4f + (puffBase * 0.75f + flutter * 0.7f) * vCurve * hCurve
+                val zSail = 1.4f + puffBase * 0.75f * vCurve * hCurve
                 v += Voxel(x.toFloat(), y, zSail, if (abs(x) == 4) Mat.SAIL_SHADE else Mat.SAIL)
             }
         }
 
-        // Fluttering Nothing-red pennant flag
+        // Nothing-red pennant flag
         val flagDir = if (wind == VoyagerWind.HEADWIND) -1f else 1f
-        val wave1 = (sin(phase) * 0.65).toFloat()
-        val wave2 = (sin(phase - 1.2) * 0.95).toFloat()
+        val wave1 = 0.45f
+        val wave2 = -0.6f
         v += Voxel(0f, 18f, 0.8f, Mat.FLAG)
         v += Voxel(wave1 * 0.4f, 18f, 0.8f + flagDir * 1.2f, Mat.FLAG)
         v += Voxel(wave1 * 0.8f, 18f, 0.8f + flagDir * 2.4f, Mat.FLAG)
@@ -429,5 +445,12 @@ class VoyagerRenderer(context: Context) {
 
     companion object {
         private const val PAD_DP = 14f
+        private const val CAMERA_PITCH = 0.42f
+        /** Screen row (virtual pixels) of the water under the mast, and of the wind's vanishing line. */
+        private const val DECK_Y = 14f
+        private const val HORIZON_Y = -34f
+        private const val WIND_FOCAL = 34f
+        private const val WIND_SCALE = 2.28f
+        private const val GUSTS_PER_STREAM = 1.5f
     }
 }

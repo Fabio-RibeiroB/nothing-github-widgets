@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 
 /**
@@ -29,7 +30,11 @@ class RefreshJob : JobService() {
             return true
         }
         Thread {
+            val before = AppStore(applicationContext).fetchedAt
             GitHubClient.refreshAll(applicationContext)
+            // A little bob when new data lands, unless nobody can see it.
+            val fresh = AppStore(applicationContext).fetchedAt > before
+            if (fresh && getSystemService(PowerManager::class.java).isInteractive) VoyagerWidget.bob(applicationContext)
             jobFinished(params, false)
         }.start()
         return true
