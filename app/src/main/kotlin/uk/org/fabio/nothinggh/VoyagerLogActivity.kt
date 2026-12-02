@@ -16,6 +16,7 @@ import java.util.Locale
 class VoyagerLogActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RefreshJob.fetchNow(this) // tapping the widget also refreshes it
         val store = AppStore(this)
         val voyager = store.voyager()
         val style = NothingStyle(this)

@@ -26,9 +26,6 @@ class AppStore(context: Context) {
         get() = prefs.getBoolean(KEY_HM_RED_PEAKS, true)
         set(value) = prefs.edit().putBoolean(KEY_HM_RED_PEAKS, value).apply()
 
-    var voyagerBobbing: Boolean
-        get() = prefs.getBoolean(KEY_VOYAGER_BOBBING, true)
-        set(value) = prefs.edit().putBoolean(KEY_VOYAGER_BOBBING, value).apply()
 
     val fetchedAt: Long get() = prefs.getLong(KEY_FETCHED_AT, 0L)
     val lastError: String? get() = prefs.getString(KEY_LAST_ERROR, null)
@@ -78,7 +75,6 @@ class AppStore(context: Context) {
         private const val KEY_VOYAGER_SOURCE = "voyager_source"
         private const val KEY_FEED_FILTER = "feed_filter"
         private const val KEY_HM_RED_PEAKS = "hm_red_peaks"
-        private const val KEY_VOYAGER_BOBBING = "voyager_bobbing"
         private const val KEY_HEATMAP_JSON = "heatmap_json"
         private const val KEY_FEED_JSON = "feed_json"
         private const val KEY_VOYAGER_JSON = "voyager_json"
