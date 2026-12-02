@@ -4,7 +4,7 @@ Three Nothing-OS-styled Android home-screen widgets shipped in one tiny APK (zer
 
 1. **GitHub Heatmap** — Dot-matrix contribution calendar (auto-scales visible weeks to widget width, private contributions included via GitHub GraphQL, streak counter, optional Nothing-red peak highlights).
 2. **GitHub Feed (Issues / PRs / Discussions)** — Scrollable Nothing-styled list with whole-row viewport cuts, pinned footer, and red highlights for PRs awaiting your review.
-3. **Voyager (North Star Bearing)** — A 3D pixel mini-galleon with billowing sails, fluttering red pennant, wind curls drawn in perspective, and a North Star beacon. Auto-adapts from compact `2x2` tiles to full `2x3+` Compass Ring layouts, with a still scene and tap-to-open **Captain's Log** showing the exact PR receipts pulling your repo off course.
+3. **Voyager (North Star Bearing)** — A 3D pixel mini-galleon with billowing sails, fluttering red pennant, wind curls drawn in perspective, and a North Star beacon. Auto-adapts from compact `2x2` tiles to full `2x3+` Compass Ring layouts, a still scene that bobs briefly when you tap the boat or new data arrives, and tap-to-open **Captain's Log** showing the exact PR receipts pulling your repo off course.
 
 ## Visual Prototype
 

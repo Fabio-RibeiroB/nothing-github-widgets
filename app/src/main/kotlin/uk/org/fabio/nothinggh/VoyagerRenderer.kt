@@ -38,6 +38,7 @@ class VoyagerRenderer(context: Context) {
         heightDp: Float,
         status: VoyagerStatus?,
         fetchStatus: NothingStyle.FetchStatus,
+        bob: Float = 0f,
     ): NothingStyle.Layers {
         val (layers, canvases) = style.newLayers(widthDp, heightDp)
         val (mono, red) = canvases
@@ -115,7 +116,7 @@ class VoyagerRenderer(context: Context) {
         val cx = wPx / 2f
         val cy = stageTop + stageH * (if (compact) 0.56f else 0.57f)
 
-        drawSeaScene(mono, red, cx, cy, pixelUnit, status, compact)
+        drawSeaScene(mono, red, cx, cy, pixelUnit, status, compact, bob)
 
         // A failed refresh is the only thing allowed along the bottom edge.
         if (fetchStatus.failing) {
@@ -134,6 +135,7 @@ class VoyagerRenderer(context: Context) {
         u: Float,
         status: VoyagerStatus,
         compact: Boolean,
+        bob: Float,
     ) {
         fun pxRect(canvas: Canvas, gx: Float, gy: Float, gw: Float, gh: Float, paint: Paint) {
             val l = cx + gx * u
@@ -209,7 +211,7 @@ class VoyagerRenderer(context: Context) {
         val yaw = headingRad + charmYaw
         val cosY = cos(yaw).toFloat()
         val sinY = sin(yaw).toFloat()
-        val pitch = CAMERA_PITCH
+        val pitch = CAMERA_PITCH + bob * 0.012f // a slight rock with each swell
         val cosP = cos(pitch.toDouble()).toFloat()
         val sinP = sin(pitch.toDouble()).toFloat()
 
@@ -220,7 +222,7 @@ class VoyagerRenderer(context: Context) {
             val rz = -pt.x * sinY + pt.z * cosY
             val ry = pt.y
             val sx = rx * scale
-            val sy = DECK_Y - (ry * cosP + rz * sinP) * scale
+            val sy = DECK_Y + bob - (ry * cosP + rz * sinP) * scale
             val depth = -rz * cosP + ry * sinP
             Projected(sx, sy, depth, pt.mat)
         }.sortedBy { it.depth }

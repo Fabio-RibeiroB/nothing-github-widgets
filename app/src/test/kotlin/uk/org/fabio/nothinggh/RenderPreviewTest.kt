@@ -69,6 +69,8 @@ class RenderPreviewTest {
         savePng("voyager-ablift-2x3-dark", voyagerRenderer.composite(voyagerRenderer.render(177f, 260f, ablift, ok)))
         savePng("voyager-ablift-4x4-dark", voyagerRenderer.composite(voyagerRenderer.render(330f, 340f, ablift, ok)))
 
+        savePng("voyager-ablift-bob-dark", voyagerRenderer.composite(voyagerRenderer.render(177f, 260f, ablift, ok, bob = Bob.offset(3))))
+
         assertTrue(File(out, "voyager-oncourse-2x3-dark.png").exists())
         assertTrue(File(out, "heatmap-4x2-dark.png").exists())
         assertTrue(File(out, "feed-2x3-dark.png").exists())

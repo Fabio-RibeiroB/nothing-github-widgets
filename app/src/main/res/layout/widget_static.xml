@@ -20,6 +20,16 @@
         android:tint="@color/nothing_red"
         android:importantForAccessibility="no" />
 
+    <!-- Middle of the widget; only Voyager makes it clickable (tap the boat to bob). -->
+    <FrameLayout
+        android:id="@+id/boat_tap"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginStart="36dp"
+        android:layout_marginEnd="36dp"
+        android:layout_marginTop="64dp"
+        android:layout_marginBottom="44dp" />
+
     <FrameLayout
         android:id="@+id/footer_tap"
         android:layout_width="match_parent"
