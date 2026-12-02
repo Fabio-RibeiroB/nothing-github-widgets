@@ -95,18 +95,18 @@ class VoyagerRenderer(context: Context) {
             val wp = if (wHot) vRedPaint else vPaint
             (if (wHot) red else mono).drawText(windTxt, x1 - wp.measureText(windTxt), tlKeyBase + style.px(12f), wp)
 
-            // Bottom-left: PLAN
+            // Bottom-left: waypoints reached
             val blValY = stageBottom - style.px(2f)
             val blKeyY = blValY - style.px(12f)
-            mono.drawText("PLAN", x0, blKeyY, kPaint)
+            mono.drawText("WAYPOINTS", x0, blKeyY, kPaint)
             mono.drawText("${status.planDone}/${status.planTotal} DONE", x0, blValY, vPaint)
 
-            // Bottom-right: DRIFT
-            val driftTxt = "${status.driftPrs} PRS"
-            val dHot = status.driftPrs > 0
-            mono.drawText("DRIFT", x1 - kPaint.measureText("DRIFT"), blKeyY, kPaint)
-            val dp = if (dHot) vRedPaint else vPaint
-            (if (dHot) red else mono).drawText(driftTxt, x1 - dp.measureText(driftTxt), blValY, dp)
+            // Bottom-right: reefs hit (PRs that crossed a non-goal)
+            val reefTxt = "${status.reefsHit} HIT"
+            val hit = status.reefsHit > 0
+            mono.drawText("REEFS", x1 - kPaint.measureText("REEFS"), blKeyY, kPaint)
+            val dp = if (hit) vRedPaint else vPaint
+            (if (hit) red else mono).drawText(reefTxt, x1 - dp.measureText(reefTxt), blValY, dp)
         }
 
         // Virtual pixel stage centered in the widget

@@ -158,7 +158,7 @@ enum class VoyagerBucket(val targetAngle: Int, val label: String, val isDrift: B
     ON_PLAN(0, "ON PLAN", false),
     MAINTENANCE(12, "CLEANUP", false),
     DEVIATION(75, "DEVIATION", true),
-    VIOLATION(165, "NON-GOAL", true),
+    VIOLATION(165, "REEF", true),
     ;
 
     companion object {
@@ -194,6 +194,9 @@ data class VoyagerStatus(
     val driftPrs: Int,
     val receipts: List<VoyagerReceipt>,
 ) {
+    /** Recent PRs that crossed a Reef (non-goal). Unplanned work off the reefs only turns the boat. */
+    val reefsHit: Int get() = receipts.count { it.bucket == VoyagerBucket.VIOLATION }
+
     val statusLabel: String
         get() = when {
             headingDeg < 25 -> "ON COURSE"

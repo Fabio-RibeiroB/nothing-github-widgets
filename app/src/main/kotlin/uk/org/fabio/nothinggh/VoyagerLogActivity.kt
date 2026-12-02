@@ -49,7 +49,7 @@ class VoyagerLogActivity : Activity() {
             ))
             root.addView(label("NORTH STAR: ${voyager.northStar}", 12f, 0xFFD0D0D6.toInt(), topDp = 10f))
             root.addView(label(
-                "WAYPOINTS: ${voyager.planDone}/${voyager.planTotal} · DRIFT PRS: ${voyager.driftPrs}",
+                "WAYPOINTS: ${voyager.planDone}/${voyager.planTotal} · REEFS HIT: ${voyager.reefsHit}",
                 11f, 0xFF9A9AA4.toInt(), topDp = 4f,
             ))
             root.addView(label("RECENT RECEIPTS", 11f, 0xFF8E8E96.toInt(), topDp = 18f))

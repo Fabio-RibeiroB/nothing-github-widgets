@@ -57,7 +57,7 @@ class RenderPreviewTest {
         // 3. Voyager (on-course 2x3, slop-drift 2x3, and compact 2x2)
         val voyagerRenderer = VoyagerRenderer(ctx)
         val onCourse = VoyagerStatus("Fabio-RibeiroB/ablift", "Fast trustworthy experimentation", now, 8, VoyagerWind.TAILWIND, 8, 12, 0, emptyList())
-        val slopDrift = VoyagerStatus("Fabio-RibeiroB/ablift", "Fast trustworthy experimentation", now, 118, VoyagerWind.HEADWIND, 8, 12, 4, emptyList())
+        val slopDrift = VoyagerStatus("Fabio-RibeiroB/ablift", "Fast trustworthy experimentation", now, 118, VoyagerWind.HEADWIND, 8, 12, 4, List(2) { VoyagerReceipt(it, "extra dashboard", "", VoyagerBucket.VIOLATION, null, "Crosses R3", 900, 10) })
 
         val vOn = voyagerRenderer.render(177f, 260f, onCourse, ok)
         savePng("voyager-oncourse-2x3-dark", voyagerRenderer.composite(vOn))
