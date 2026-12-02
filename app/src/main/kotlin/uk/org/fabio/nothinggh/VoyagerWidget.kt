@@ -58,7 +58,7 @@ class VoyagerWidget : AppWidgetProvider() {
             try {
                 val manager = AppWidgetManager.getInstance(context)
                 for (frame in 1..Bob.FRAMES) {
-                    widgetIds(context).forEach { render(context, manager, it, bob = Bob.offset(frame)) }
+                    widgetIds(context).forEach { render(context, manager, it, frame = frame) }
                     if (frame < Bob.FRAMES) SystemClock.sleep(Bob.FRAME_MS)
                 }
             } finally {
@@ -82,7 +82,7 @@ class VoyagerWidget : AppWidgetProvider() {
             manager: AppWidgetManager,
             id: Int,
             options: Bundle = manager.getAppWidgetOptions(id),
-            bob: Float = 0f,
+            frame: Int = 0,
         ) {
             val store = AppStore(context)
             val voyager = store.voyager()
@@ -91,11 +91,11 @@ class VoyagerWidget : AppWidgetProvider() {
             val bg = NothingTheme.widgetBackground(context)
             val sizes = WidgetSizing.sizesFrom(options)
             val views = if (sizes.isNotEmpty()) {
-                RemoteViews(sizes.associateWith { build(context, renderer, id, bg, it.width, it.height, voyager, status, bob) })
+                RemoteViews(sizes.associateWith { build(context, renderer, id, bg, it.width, it.height, voyager, status, frame) })
             } else {
                 val w = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 160).toFloat()
                 val h = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 249).toFloat()
-                build(context, renderer, id, bg, w, h, voyager, status, bob)
+                build(context, renderer, id, bg, w, h, voyager, status, frame)
             }
             manager.updateAppWidget(id, views)
         }
@@ -109,14 +109,14 @@ class VoyagerWidget : AppWidgetProvider() {
             hDp: Float,
             voyager: VoyagerStatus?,
             status: NothingStyle.FetchStatus,
-            bob: Float,
+            frame: Int,
         ): RemoteViews {
             val targetActivity = if (voyager != null) VoyagerLogActivity::class.java else SettingsActivity::class.java
             val openPi = PendingIntent.getActivity(
                 context, 300 + id, Intent(context, targetActivity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            val layers = renderer.render(wDp, hDp, voyager, status, bob)
+            val layers = renderer.render(wDp, hDp, voyager, status, Bob.offset(frame), Bob.flow(frame))
             return RemoteViews(context.packageName, R.layout.widget_static).apply {
                 NothingTheme.applyBackground(this, bg)
                 setImageViewBitmap(R.id.layer_mono, layers.mono)

@@ -39,6 +39,7 @@ class VoyagerRenderer(context: Context) {
         status: VoyagerStatus?,
         fetchStatus: NothingStyle.FetchStatus,
         bob: Float = 0f,
+        flow: Float? = null,
     ): NothingStyle.Layers {
         val (layers, canvases) = style.newLayers(widthDp, heightDp)
         val (mono, red) = canvases
@@ -116,7 +117,7 @@ class VoyagerRenderer(context: Context) {
         val cx = wPx / 2f
         val cy = stageTop + stageH * (if (compact) 0.56f else 0.57f)
 
-        drawSeaScene(mono, red, cx, cy, pixelUnit, status, compact, bob)
+        drawSeaScene(mono, red, cx, cy, pixelUnit, status, compact, bob, flow)
 
         // A failed refresh is the only thing allowed along the bottom edge.
         if (fetchStatus.failing) {
@@ -136,6 +137,7 @@ class VoyagerRenderer(context: Context) {
         status: VoyagerStatus,
         compact: Boolean,
         bob: Float,
+        flow: Float?,
     ) {
         fun pxRect(canvas: Canvas, gx: Float, gy: Float, gw: Float, gh: Float, paint: Paint) {
             val l = cx + gx * u
@@ -198,7 +200,7 @@ class VoyagerRenderer(context: Context) {
 
         // 4. Wind streamlines in perspective: far points converge towards the North Star and
         // shrink; those beyond the ship are drawn before it and nearer ones after.
-        val wind = if (status.wind == VoyagerWind.CALM) emptyList() else windPoints(status.wind)
+        val wind = if (status.wind == VoyagerWind.CALM) emptyList() else windPoints(status.wind, flow)
         val windCanvas = if (status.isAlert) red else mono
         fun drawWind(points: List<WindPoint>) {
             for (p in points) pxRect(windCanvas, p.sx - p.size / 2f, p.sy - p.size / 2f, p.size, p.size, style.fillPaint(p.alpha))
@@ -272,17 +274,26 @@ class VoyagerRenderer(context: Context) {
      * Streams running along the north-south axis beside the ship, each ending in a curl at its
      * leading end: away from the viewer (towards the star) for a tailwind, towards the viewer for
      * a headwind. World units match the voxels; +z is north, i.e. further from the camera.
+     * A non-null [flow] sends bright gusts along each stream in the direction of the wind.
      */
-    private fun windPoints(wind: VoyagerWind): List<WindPoint> {
+    private fun windPoints(wind: VoyagerWind, flow: Float?): List<WindPoint> {
         val tail = wind == VoyagerWind.TAILWIND
         val out = ArrayList<WindPoint>(400)
-        fun add(x: Float, y: Float, z: Float, strength: Float) {
+        /** [along] is the distance down the stream: 0 at its tail, 1 where the curl starts. */
+        fun add(x: Float, y: Float, z: Float, strength: Float, along: Float) {
+            val gust = flow?.let {
+                val phase = along * GUSTS_PER_STREAM - it
+                val behindCrest = 1f - (phase - floor(phase))
+                (1f - behindCrest * 1.6f).coerceAtLeast(0f)
+            }
             val near = WIND_FOCAL / (WIND_FOCAL + z) // > 1 in front of the mast, < 1 beyond it
             val sx = x * near * WIND_SCALE
             val ground = HORIZON_Y + (DECK_Y - HORIZON_Y) * near
             val sy = ground - y * cos(CAMERA_PITCH.toDouble()).toFloat() * near * WIND_SCALE
             val depthFade = (0.35f + 0.65f * (near - 0.6f) / 0.8f).coerceIn(0.35f, 1f)
-            out += WindPoint(sx, sy, z, 1.5f * near, (strength * depthFade).coerceIn(0.08f, 1f))
+            val size = 1.5f * near * (if (gust == null) 1f else 0.8f + 0.6f * gust)
+            val alpha = if (gust == null) strength else strength * 0.3f + gust * 0.8f
+            out += WindPoint(sx, sy, z, size, (alpha * depthFade).coerceIn(0.08f, 1f))
         }
         // x beside the ship, height above the water, tail z, head z (given for a tailwind).
         val streams = listOf(
@@ -298,7 +309,7 @@ class VoyagerRenderer(context: Context) {
             val steps = 22
             for (i in 0..steps) {
                 val t = i / steps.toFloat()
-                add(x + side * sin(t * PI).toFloat() * 1.2f, height, from + (to - from) * t, 0.12f + 0.78f * t)
+                add(x + side * sin(t * PI).toFloat() * 1.2f, height, from + (to - from) * t, 0.12f + 0.78f * t, along = t)
             }
             // The curl lifts off the head and winds outwards, shrinking.
             for (i in 1..20) {
@@ -306,7 +317,7 @@ class VoyagerRenderer(context: Context) {
                 val a = t * 1.7f * PI.toFloat()
                 val r = 2.8f * (1f - 0.55f * t)
                 val ahead = if (tail) 1f else -1f
-                add(x + side * r * sin(a), height + 2.8f - r * cos(a), to + ahead * 1.5f * sin(a), 0.9f - 0.35f * t)
+                add(x + side * r * sin(a), height + 2.8f - r * cos(a), to + ahead * 1.5f * sin(a), 0.9f - 0.35f * t, along = 1f + 0.5f * t)
             }
         }
         return out
@@ -440,5 +451,6 @@ class VoyagerRenderer(context: Context) {
         private const val HORIZON_Y = -34f
         private const val WIND_FOCAL = 34f
         private const val WIND_SCALE = 2.28f
+        private const val GUSTS_PER_STREAM = 1.5f
     }
 }

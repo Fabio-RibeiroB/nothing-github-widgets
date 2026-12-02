@@ -1,6 +1,7 @@
 package uk.org.fabio.nothinggh
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -9,6 +10,13 @@ class BobTest {
         assertEquals(0f, Bob.offset(0), 0f)
         assertEquals(0f, Bob.offset(Bob.FRAMES), 0f)
         assertEquals(0f, Bob.offset(Bob.FRAMES + 5), 0f)
+    }
+
+    @Test fun windBlowsOnlyWhileBobbing() {
+        assertNull(Bob.flow(0))
+        assertNull(Bob.flow(Bob.FRAMES))
+        val flows = (1 until Bob.FRAMES).map { Bob.flow(it)!! }
+        assertTrue(flows.zipWithNext().all { (a, b) -> b > a })
     }
 
     @Test fun movesBothWaysAndIsOverInAFewSeconds() {
