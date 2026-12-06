@@ -2,14 +2,19 @@
 
 > **Mission (North Star):** One sharp sentence describing what this project exists to achieve and who it serves.
 
-## Waypoints (Active Plan)
+## Waypoints Ahead
 
-Concrete, checkable deliverables that define "True North" for the current voyage:
+Concrete, checkable milestones plotted for the current leg toward True North (add new waypoints as you chart the next leg):
 
 - [ ] **W1:** <First concrete deliverable>
 - [ ] **W2:** <Second concrete deliverable>
 - [ ] **W3:** <Third concrete deliverable>
-- [ ] **W4:** <Fourth concrete deliverable>
+
+## Waypoints Hit
+
+Completed milestones kept for history and PR receipt references:
+
+<!-- Move completed items here as `- [x] **W1:** ...` -->
 
 ## Reefs (Non-Goals & Drift Guardrails)
 

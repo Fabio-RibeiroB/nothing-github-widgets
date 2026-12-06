@@ -42,7 +42,7 @@ class GitHubModelsTest {
         assertEquals(VoyagerWind.HEADWIND, wind)
     }
 
-    @Test fun parsesVoyagerStatusJson() {
+    @Test fun parsesVoyagerStatusJsonWithAhead() {
         val raw = """
             {
               "version": 1,
@@ -51,7 +51,7 @@ class GitHubModelsTest {
               "updatedAt": "2026-12-01T21:30:00Z",
               "headingDeg": 12,
               "wind": "tailwind",
-              "plan": { "done": 8, "total": 12, "driftPrs": 0 },
+              "plan": { "ahead": 3, "done": 8, "driftPrs": 0 },
               "receipts": [
                 { "number": 142, "title": "Add SRM check", "url": "https://github.com/a/b/pull/142", "bucket": "on_plan", "waypoint": "W8", "reason": "Closes W8", "additions": 180, "deletions": 40 }
               ]
@@ -61,7 +61,28 @@ class GitHubModelsTest {
         assertNotNull(parsed)
         assertEquals(12, parsed!!.headingDeg)
         assertEquals(VoyagerWind.TAILWIND, parsed.wind)
+        assertEquals(3, parsed.planAhead)
+        assertEquals(8, parsed.planDone)
         assertEquals("ON COURSE", parsed.statusLabel)
         assertEquals(1, parsed.receipts.size)
+    }
+
+    @Test fun parsesLegacyVoyagerStatusJsonFallbackToTotalMinusDone() {
+        val raw = """
+            {
+              "version": 1,
+              "repo": "Fabio-RibeiroB/ablift",
+              "northStar": "Fast trustworthy experimentation analysis in Python",
+              "updatedAt": "2026-12-01T21:30:00Z",
+              "headingDeg": 12,
+              "wind": "tailwind",
+              "plan": { "done": 8, "total": 12, "driftPrs": 0 },
+              "receipts": []
+            }
+        """.trimIndent()
+        val parsed = VoyagerStatus.parse(raw)
+        assertNotNull(parsed)
+        assertEquals(4, parsed!!.planAhead)
+        assertEquals(8, parsed.planDone)
     }
 }

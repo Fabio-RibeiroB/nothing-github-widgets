@@ -627,8 +627,8 @@
               <span class="corner-v" id="windLabel">TAIL</span>
             </div>
             <div class="corner-stat bl" id="statBL">
-              <span class="corner-k">PLAN</span>
-              <span class="corner-v" id="planLabel">8/12</span>
+              <span class="corner-k">AHEAD</span>
+              <span class="corner-v" id="planLabel">4 WPT</span>
             </div>
             <div class="corner-stat br" id="statBR">
               <span class="corner-k">DRIFT</span>
@@ -1319,7 +1319,8 @@ function syncAll() {
   windEl.textContent = state.wind === 'tailwind' ? 'TAIL ↑' : state.wind === 'calm' ? 'CALM ·' : 'HEAD ↓';
   windEl.className = `corner-v ${state.wind === 'headwind' ? 'alert' : ''}`;
 
-  document.getElementById('planLabel').textContent = `${presetData.done}/${presetData.total}`;
+  const ahead = Math.max(0, presetData.total - presetData.done);
+  document.getElementById('planLabel').textContent = `${ahead} WPT`;
   const driftEl = document.getElementById('driftLabel');
   driftEl.textContent = `${presetData.driftCount} PRS`;
   driftEl.className = `corner-v ${presetData.driftCount > 0 ? 'alert' : ''}`;
@@ -1344,8 +1345,7 @@ function syncAll() {
   document.getElementById('layoutBBar').style.display = layout.key === 'B' ? 'block' : 'none';
 
   // Waypoint dot bar (Layout B)
-  const pct = Math.round((presetData.done / presetData.total) * 100);
-  document.getElementById('planPctMeta').textContent = `${pct}% · ${presetData.driftCount} DRIFT`;
+  document.getElementById('planPctMeta').textContent = `${ahead} AHEAD · ${presetData.driftCount} DRIFT`;
   const track = document.getElementById('planTrack');
   track.innerHTML = Array.from({ length: presetData.total }, (_, idx) => {
     if (idx < presetData.done) return '<span class="plan-dot done"></span>';

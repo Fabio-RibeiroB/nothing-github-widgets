@@ -189,8 +189,8 @@ data class VoyagerStatus(
     val updatedAtMs: Long,
     val headingDeg: Int,
     val wind: VoyagerWind,
+    val planAhead: Int,
     val planDone: Int,
-    val planTotal: Int,
     val driftPrs: Int,
     val receipts: List<VoyagerReceipt>,
 ) {
@@ -237,6 +237,12 @@ data class VoyagerStatus(
             val updatedAt = obj.optString("updatedAt").takeIf { it.isNotBlank() }?.let {
                 runCatching { Instant.parse(it).toEpochMilli() }.getOrDefault(0L)
             } ?: 0L
+            val planDone = plan.optInt("done", 0).coerceAtLeast(0)
+            val planAhead = if (plan.has("ahead")) {
+                plan.optInt("ahead", 0).coerceAtLeast(0)
+            } else {
+                (plan.optInt("total", planDone) - planDone).coerceAtLeast(0)
+            }
 
             VoyagerStatus(
                 repo = obj.optString("repo", "REPO"),
@@ -244,8 +250,8 @@ data class VoyagerStatus(
                 updatedAtMs = updatedAt,
                 headingDeg = heading,
                 wind = wind,
-                planDone = plan.optInt("done", 0),
-                planTotal = plan.optInt("total", 0),
+                planAhead = planAhead,
+                planDone = planDone,
                 driftPrs = plan.optInt("driftPrs", receipts.count { it.bucket.isDrift }),
                 receipts = receipts,
             )

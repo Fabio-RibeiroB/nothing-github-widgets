@@ -23,10 +23,23 @@
     },
     "plan": {
       "type": "object",
-      "required": ["done", "total", "driftPrs"],
+      "required": ["ahead", "driftPrs"],
       "properties": {
-        "done": { "type": "integer", "minimum": 0 },
-        "total": { "type": "integer", "minimum": 0 },
+        "ahead": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of unchecked waypoints plotted ahead on the current leg"
+        },
+        "done": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Optional count of waypoints already hit (history)"
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Deprecated legacy total (done + ahead); kept optional for backwards compatibility"
+        },
         "driftPrs": { "type": "integer", "minimum": 0 }
       }
     },

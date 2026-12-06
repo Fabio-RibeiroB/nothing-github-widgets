@@ -18,11 +18,11 @@ Voyager has two workflows. Pick based on what the user asked (or check whether `
 
 1. **Recon the codebase first** (do not ask questions the repo already answers):
    - Read `README.md`, package/build manifests, and `git log -n 15 --oneline`.
-   - Draft a crisp candidate **North Star** (1 sentence), **5–10 concrete Waypoints** (checkable milestones), and **3–5 Reefs / Non-Goals** (explicit drift red lines).
+   - Draft a crisp candidate **North Star** (1 sentence), **2–6 Waypoints Ahead** (concrete milestones plotted on the current leg), and **3–5 Reefs / Non-Goals** (explicit drift red lines).
 2. **Grill the user briefly** (one question at a time, max 4–5 sharp questions):
    - Challenge vague missions ("improve developer experience" → what concrete outcome?).
    - Push for **Non-Goals (Reefs)**: *"What shiny feature or abstraction would be tempting to add in a weekend PR, yet would hurt this repo?"*
-   - Confirm which Waypoints are already `[x]` done vs `[ ]` active.
+   - Confirm which Waypoints are plotted **Ahead** (`[ ]`) vs already **Hit** (`[x]`).
 3. **Write `.voyager/NORTH_STAR.md`** following [references/NORTH_STAR.template.md](references/NORTH_STAR.template.md).
 4. **Ask how they want `.voyager/status.json` updated**:
    - **Skill-driven (zero API key cost)**: run this skill (`voyager log`) whenever you want to update heading, or on a recurring agent schedule.
@@ -33,8 +33,8 @@ Voyager has two workflows. Pick based on what the user asked (or check whether `
 
 ## Workflow 2: Log Bearing & Detect Drift (`log`)
 
-1. Read `.voyager/NORTH_STAR.md`. Count `[x]` (`done`) and total checkboxes (`done + todo`).
-2. Gather the last 10 merged PRs (`gh pr list --state merged --limit 10 --json number,title,url,additions,deletions,body`), falling back to the last 10 non-merge commits (`git log -n 10 --stat`) if the repo doesn't use PRs.
+1. Read `.voyager/NORTH_STAR.md`. Count unchecked `[ ]` checkboxes (`ahead` — waypoints plotted ahead on the current leg) and checked `[x]` checkboxes (`done` — waypoints hit).
+2. Gather the 10 most recently merged PRs sorted by `mergedAt` descending (`gh pr list --state merged --limit 30 --json number,title,url,additions,deletions,body,mergedAt`, then sort by `mergedAt` desc and take top 10 — `gh pr list` orders by PR number, not merge time), falling back to the last 10 non-merge commits (`git log -n 10 --stat`) if the repo doesn't use PRs.
 3. Classify **each PR/commit** into exactly one bucket (never guess an angle directly):
    - `on_plan` — directly advances a named Waypoint (`W1`, `W2`, …)
    - `maintenance` — bugfix, tests, CI, docs, or cleanup of existing scope
@@ -49,5 +49,5 @@ Voyager has two workflows. Pick based on what the user asked (or check whether `
      - `headwind` if any recent item is `violation` OR `(deviation + violation weight) / totalWeight >= 0.40`
      - `tailwind` if `on_plan weight / totalWeight >= 0.45` and no `violation`
      - `calm` otherwise
-6. Write `.voyager/status.json` matching the v1 schema (`version: 1`, `repo`, `northStar`, `updatedAt`, `headingDeg`, `wind`, `plan: { done, total, driftPrs }`, `receipts`).
-7. **Report the bearing to the user** — and if `headingDeg >= 45`, explicitly surface the drifting PRs and ask whether to **cut the drift** or **promote it onto `.voyager/NORTH_STAR.md`** (intentional course adjustment).
+6. Write `.voyager/status.json` matching the v1 schema (`version: 1`, `repo`, `northStar`, `updatedAt`, `headingDeg`, `wind`, `plan: { ahead, done, total, driftPrs }`, `receipts` — including `total: done + ahead` keeps older widget builds backwards-compatible).
+7. **Report the bearing to the user** (`headingDeg`, `wind`, `ahead` waypoints plotted) — and if `headingDeg >= 45`, explicitly surface the drifting PRs and ask whether to **cut the drift** or **promote it onto `.voyager/NORTH_STAR.md`** (intentional course adjustment). If `ahead == 0`, prompt the user to chart the next leg of waypoints.
