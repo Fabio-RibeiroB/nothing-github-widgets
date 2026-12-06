@@ -62,7 +62,7 @@ class VoyagerRenderer(context: Context) {
         val topY = style.drawHeader(
             mono, red, x0, x1, pad,
             title = "VOYAGER",
-            rightText = if (compact) "${status.planDone}/${status.planTotal}" else status.statusLabel,
+            rightText = if (compact) "${status.planAhead} AHEAD" else status.statusLabel,
             rightHot = !compact && status.isAlert,
             scale = if (compact) 0.9f else 1f,
         )
@@ -98,11 +98,11 @@ class VoyagerRenderer(context: Context) {
             val wp = if (wHot) vRedPaint else vPaint
             (if (wHot) red else mono).drawText(windTxt, x1 - wp.measureText(windTxt), tlKeyBase + style.px(12f), wp)
 
-            // Bottom-left: PLAN
+            // Bottom-left: AHEAD
             val blValY = stageBottom - style.px(2f)
             val blKeyY = blValY - style.px(12f)
-            mono.drawText("PLAN", x0, blKeyY, kPaint)
-            mono.drawText("${status.planDone}/${status.planTotal}", x0, blValY, vPaint)
+            mono.drawText("AHEAD", x0, blKeyY, kPaint)
+            mono.drawText("${status.planAhead} WPT", x0, blValY, vPaint)
 
             // Bottom-right: DRIFT
             val driftTxt = "${status.driftPrs} PRS"

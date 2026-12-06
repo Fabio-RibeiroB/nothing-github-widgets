@@ -42,19 +42,19 @@ jobs:
               raise SystemExit("Missing .voyager/NORTH_STAR.md — run the voyager skill first.")
           north_star = open(north_star_path).read()
 
-          # Count checklist waypoints
+          # Count checklist waypoints (ahead = unchecked plotted milestones, done = hit)
           done = len(re.findall(r"(?m)^-\s+\[[xX]\]", north_star))
-          todo = len(re.findall(r"(?m)^-\s+\[ \]", north_star))
-          total = done + todo
+          ahead = len(re.findall(r"(?m)^-\s+\[ \]", north_star))
+          total = done + ahead
           mission_m = re.search(r"Mission.*?:\*\*\s*(.+)", north_star)
           mission = mission_m.group(1).strip() if mission_m else os.environ["REPO"]
 
-          # Fetch last 10 merged PRs via gh
+          # Fetch last 10 merged PRs sorted by mergedAt descending (gh orders by PR number)
           prs_raw = subprocess.check_output([
-              "gh", "pr", "list", "--state", "merged", "--limit", "10",
-              "--json", "number,title,url,additions,deletions,body"
+              "gh", "pr", "list", "--state", "merged", "--limit", "30",
+              "--json", "number,title,url,additions,deletions,body,mergedAt"
           ], text=True)
-          prs = json.loads(prs_raw)
+          prs = sorted(json.loads(prs_raw), key=lambda p: p.get("mergedAt") or "", reverse=True)[:10]
 
           prompt = (
               "Classify each PR strictly against this NORTH_STAR.md. "
@@ -120,7 +120,7 @@ jobs:
               "updatedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
               "headingDeg": max(0, min(180, heading)),
               "wind": wind,
-              "plan": {"done": done, "total": total, "driftPrs": drift_prs},
+              "plan": {"ahead": ahead, "done": done, "total": total, "driftPrs": drift_prs},
               "receipts": receipts,
           }
           os.makedirs(".voyager", exist_ok=True)
